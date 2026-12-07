@@ -1,0 +1,62 @@
+%% Figure 2: UNICARE (Recto Medical) — Proposed 3-Tier Cloud-Backed System Architecture
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+
+flowchart TB
+    subgraph USERS["Hospital Staff Roles (Browser Clients)"]
+        direction LR
+        U1["Hospital Administrator<br/>(admin.recto)"]
+        U2["Front Desk & Admissions<br/>(frontdesk.01)"]
+        U3["Hospital Pharmacist<br/>(pharmacist.01)"]
+        U4["Billing & Discharge Officer<br/>(billing.01)"]
+    end
+
+    subgraph CLIENT["Presentation & Client Integration Layer (GitHub Pages / Static SPA)"]
+        direction TB
+        UI["UNICARE Single-Page Application<br/>(unicare-v2-complete-updated-v14.html)<br/>Dashboard • IPD Wards • OPD Triage • Pharmacy • Billing • History"]
+        CFG["Runtime Configuration<br/>(supabase-config.js — Publishable Key Only)"]
+        API["Supabase Bridge Adapter (supabase-api.js)<br/>Primary Session Client + Isolated Admin Override Client<br/>Debounced 250ms Realtime Hydration"]
+        UI <--> API
+        CFG --> API
+    end
+
+    subgraph SUPA["Supabase Managed Backend-as-a-Service (HTTPS / WSS)"]
+        direction LR
+        AUTH["Supabase Auth (GoTrue)<br/>Email/Password Login<br/>Signed JWT (auth.uid)"]
+        REST["PostgREST API Gateway<br/>Views Read & RPC Invocation"]
+        RT["Supabase Realtime Server<br/>WAL Broadcast (5 Tables)"]
+    end
+
+    subgraph PG["PostgreSQL 15+ Relational Database Engine (3NF + ACID)"]
+        direction TB
+        RLS["Row-Level Security (RLS) on All 18 Tables<br/>private.current_staff_role() • private.is_admin()<br/>private.has_active_history_override()"]
+        RPCS["12 Atomic SECURITY INVOKER RPCs<br/>admit_inpatient • book_outpatient_appointment<br/>dispense_prescription • dispose_expired_batch<br/>settle_billing_ledger • settle_promissory_note<br/>grant/revoke_history_override"]
+        TRG["4 Domain Integrity Triggers & Partial Unique Indexes<br/>Contagious Wing Hard-Lock • 1 Active Bed Max<br/>OPD 3/3 Slot Cap • Accounting CHECK Constraints"]
+        VIEWS["7 Security-Invoker Analytical Views<br/>v_ward_occupancy • v_active_pharmacy_inventory<br/>v_doctor_availability • v_active_billing_queue<br/>v_settlement_history • v_dashboard_kpis • v_revenue_analytics"]
+        TABLES[("18 Normalized 3NF Tables<br/>Clinical • Pharmacy • Billing • Governance & Audit")]
+
+        RLS --> RPCS
+        RLS --> VIEWS
+        RPCS --> TRG
+        TRG --> TABLES
+        VIEWS --> TABLES
+    end
+
+    U1 & U2 & U3 & U4 --> UI
+    API <-->|"JWT Sign-In / Verify"| AUTH
+    API <-->|"HTTPS RPC & SELECT"| REST
+    RT -->|"Live WebSocket Sync"| API
+    AUTH -->|"JWT Context"| RLS
+    REST --> RLS
+    TABLES -->|"Publication: supabase_realtime"| RT
+
+    classDef userBox fill:#F5F3FF,stroke:#8B5CF6,color:#4C1D95,stroke-width:1.5px
+    classDef clientBox fill:#ECFDF5,stroke:#10B981,color:#064E3B,stroke-width:1.5px
+    classDef supaBox fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A,stroke-width:1.5px
+    classDef pgBox fill:#FFF7ED,stroke:#F59E0B,color:#7C2D12,stroke-width:1.5px
+    classDef dbNode fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D,stroke-width:1.5px
+
+    class U1,U2,U3,U4 userBox
+    class UI,CFG,API clientBox
+    class AUTH,REST,RT supaBox
+    class RLS,RPCS,TRG,VIEWS pgBox
+    class TABLES dbNode

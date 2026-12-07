@@ -1,0 +1,60 @@
+%% Figure 3: UNICARE (Recto Medical) — End-to-End Hospital Operations Flowchart
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+
+flowchart TD
+    START(["Start: Staff Opens UNICARE Web Portal"]) --> LOGIN["Enter Username / Email, Password<br/>& Select Department Role"]
+    LOGIN --> AUTH{"Supabase Auth Valid &<br/>Role Matches staff_profiles?"}
+    AUTH -- "No" --> ERR["Sign Out Session &<br/>Display Role / Auth Error"] --> LOGIN
+    AUTH -- "Yes" --> HYDRATE["Hydrate Role-Scoped State via RLS<br/>& Subscribe to Supabase Realtime"]
+    HYDRATE --> DASH["Load Role-Authorized Sidebar<br/>& Live Executive Dashboard KPIs"]
+
+    DASH --> BRANCH{"Select Authorized<br/>Operational Module"}
+
+    %% IPD Branch
+    BRANCH -- "Front Desk / Admin" --> IPD["Inpatient Admission (IPD)<br/>Select Contagious Status, Illness, Bed & Doctor"]
+    IPD --> IPD_CHK{"Trigger & Index Check:<br/>Wing Compatible & Bed Open?"}
+    IPD_CHK -- "Blocked" --> IPD_ERR["Reject Admission<br/>(Isolation / Occupied Bed Hard-Lock)"] --> IPD
+    IPD_CHK -- "Valid" --> IPD_OK["RPC admit_inpatient:<br/>Insert patients + admissions<br/>Auto-Open Active Inpatient Ledger + audit_logs"]
+
+    %% OPD Branch
+    BRANCH -- "Front Desk / Admin" --> OPD["Outpatient Triage Booking (OPD)<br/>Select Doctor, Date & Hourly Time Slot"]
+    OPD --> OPD_CHK{"Advisory Lock + Trigger:<br/>Active Patients in Slot < 3?"}
+    OPD_CHK -- "Full (3/3)" --> OPD_ERR["Reject Booking<br/>(Slot Capacity Reached)"] --> OPD
+    OPD_CHK -- "Available" --> OPD_OK["RPC book_outpatient_appointment:<br/>Insert patients + appointments<br/>Auto-Open Active Outpatient Ledger + audit_logs"]
+
+    %% Pharmacy Branch
+    BRANCH -- "Pharmacist / Admin" --> PHARM["Central Pharmacy Module<br/>Dispense Basket • Restock / CSV • Expired Disposal"]
+    PHARM --> PHARM_CHK{"Batch Valid (>30 Days Expiry)<br/>& Sufficient Stock Qty?"}
+    PHARM_CHK -- "Blocked / Low" --> PHARM_ERR["Reject Dispense or<br/>Soft-Dispose Expired Lot (status = Disposed)"] --> PHARM
+    PHARM_CHK -- "Valid" --> PHARM_OK["RPC dispense_prescription (FOR UPDATE):<br/>Decrement medication_batches + Insert prescription_items<br/>+ stock_movements (+ Walk-In OTC Ledger if Walk-In)"]
+
+    %% Billing Branch
+    BRANCH -- "Billing Officer / Admin" --> BILL["Billing & Discharge Settlement<br/>Edit Stay Days • Apply Discount / Surcharge"]
+    BILL --> BILL_CHK{"Discount <= Gross + Surcharge<br/>& Payment Mode Chosen?"}
+    BILL_CHK -- "Invalid" --> BILL_ERR["Reject Settlement<br/>(Accounting Validation Error)"] --> BILL
+    BILL_CHK -- "Paid or Promissory" --> BILL_OK["RPC settle_billing_ledger:<br/>Increment daily_receipt_counters (OR-#)<br/>Freeze Ledger • Release Bed / OPD Slot<br/>Append payment_events + Print Official Receipt"]
+    BILL_OK --> PN_CHK{"Settled as<br/>Promissory Note?"}
+    PN_CHK -- "Yes (Later Payment)" --> PN_PAY["RPC settle_promissory_note:<br/>Flip Status to Paid • Preserve issued_at<br/>Record paid_at + Append PROMISSORY_PAID"]
+    PN_CHK -- "Paid Immediately" --> HIST_CHK
+
+    %% History Override Branch
+    PN_PAY --> HIST_CHK{"View Paid Settlement History<br/>as Billing Officer?"}
+    HIST_CHK -- "Locked by RLS" --> OVERRIDE["Admin Verifies Credentials via Isolated Client<br/>RPC grant_history_override (30-Min Window)"]
+    OVERRIDE --> UNLOCK["RLS Allows Paid History View<br/>Until Expiry or Manual Lock Session"]
+
+    IPD_OK & OPD_OK & PHARM_OK & UNLOCK --> SYNC["Realtime Broadcast Updates All Connected Clients"]
+    SYNC --> LOGOUT(["End / Staff Sign-Out"])
+
+    classDef term fill:#0C3B2B,stroke:#0C3B2B,color:#FFFFFF,stroke-width:1.5px
+    classDef proc fill:#F1F8F3,stroke:#1F7F4C,color:#0C3B2B,stroke-width:1.5px
+    classDef dec fill:#FFFBEB,stroke:#D97706,color:#78350F,stroke-width:1.5px
+    classDef err fill:#FEF2F2,stroke:#DC2626,color:#7F1D1D,stroke-width:1.5px
+    classDef ok fill:#EFF6FF,stroke:#2563EB,color:#1E3A8A,stroke-width:1.5px
+    classDef sec fill:#F5F3FF,stroke:#7C3AED,color:#4C1D95,stroke-width:1.5px
+
+    class START,LOGOUT term
+    class LOGIN,HYDRATE,DASH,IPD,OPD,PHARM,BILL,SYNC proc
+    class AUTH,BRANCH,IPD_CHK,OPD_CHK,PHARM_CHK,BILL_CHK,PN_CHK,HIST_CHK dec
+    class ERR,IPD_ERR,OPD_ERR,PHARM_ERR,BILL_ERR err
+    class IPD_OK,OPD_OK,PHARM_OK,BILL_OK,PN_PAY ok
+    class OVERRIDE,UNLOCK sec

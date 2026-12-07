@@ -1,0 +1,50 @@
+%% Figure 4: UNICARE (Recto Medical) — Atomic Billing Settlement & Admin History Override (RLS) Sequence
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+
+sequenceDiagram
+    autonumber
+    actor BO as Billing Officer<br/>(billing.01)
+    participant UI as UNICARE Frontend<br/>(supabase-api.js)
+    participant AUTH as Isolated Admin<br/>Auth Client
+    participant PG as PostgreSQL RPC &<br/>RLS Engine
+    participant RT as Supabase Realtime<br/>(Other Tabs)
+
+    Note over BO,PG: Phase A — Atomic Inpatient Discharge & Official Receipt Settlement
+    BO->>UI: Update Stay Days (3) & Click "Settle as Paid"
+    UI->>PG: RPC update_inpatient_stay_days(ledger_id, 3)
+    PG-->>UI: Updated admissions.stay_days + audit_logs
+    UI->>PG: RPC settle_billing_ledger(ledger_id, 'Paid', discount, surcharge)
+    activate PG
+    PG->>PG: Verify role via private.current_staff_role()
+    PG->>PG: Lock billing_ledgers & admissions (FOR UPDATE)
+    PG->>PG: Validate discount <= gross + surcharge
+    PG->>PG: Increment daily_receipt_counters -> OR-YYYY-MMDD-XX
+    PG->>PG: Freeze billing_ledgers + Set admissions.discharged_at = now()
+    PG->>PG: Insert payment_events (SETTLED_PAID) + audit_logs
+    PG-->>UI: Return Receipt JSON Payload (without violating Paid RLS)
+    deactivate PG
+    PG--)RT: WAL Broadcast (billing_ledgers & admissions updated)
+    UI-->>BO: Render Official Receipt Modal & Refresh Live Queue
+
+    Note over BO,PG: Phase B — Admin-Gated 30-Minute Settlement History Unlock (RLS)
+    BO->>UI: Open Settlement History Tab
+    UI->>PG: SELECT * FROM v_settlement_history (JWT = billing.01)
+    PG-->>UI: RLS Blocks 'Paid' Rows (has_active_history_override = false)
+    UI-->>BO: Display Restricted Access Lock Card
+    BO->>UI: Supervisor Enters admin.recto Credentials
+    UI->>AUTH: signInWithPassword(admin.recto) [persistSession: false]
+    AUTH-->>UI: Ephemeral Admin JWT (billing.01 session stays active)
+    UI->>PG: RPC grant_history_override(billing_uid, 30) [as Admin]
+    PG->>PG: Insert history_access_overrides (expires_at = now + 30m) + audit_logs
+    PG-->>UI: Override Granted (override_id, expires_at)
+    UI->>AUTH: signOut() [Discard Ephemeral Admin Token]
+    UI->>PG: SELECT * FROM v_settlement_history (JWT = billing.01)
+    PG-->>UI: RLS Allows 'Paid' Rows (has_active_history_override = true)
+    UI-->>BO: Render Paid Settlement History + 30-Min Active Badge
+
+    Note over BO,PG: Phase C — Immediate Manual Re-Lock
+    BO->>UI: Click "Lock Session"
+    UI->>PG: RPC revoke_history_override()
+    PG->>PG: Set revoked_at = now() + audit_logs (REVOKE_HISTORY_OVERRIDE)
+    PG-->>UI: RLS Immediately Re-Blocks 'Paid' Rows
+    UI-->>BO: Restore Restricted Access Lock Card

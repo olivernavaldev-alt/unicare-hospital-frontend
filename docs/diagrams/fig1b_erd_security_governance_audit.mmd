@@ -1,0 +1,128 @@
+%% Figure 1B: UNICARE (Recto Medical) — Security, Governance & Audit Trail 3NF ERD
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+%% Matches supabase/migrations/001_schema.sql & 002_rls_and_security.sql
+
+erDiagram
+    STAFF_PROFILES {
+        uuid id PK "FK -> auth.users(id)"
+        text username UK
+        text email UK
+        text full_name
+        text role "Admin | FrontDesk | Pharm | Billing"
+        boolean is_active
+        timestamptz created_at
+    }
+
+    HISTORY_ACCESS_OVERRIDES {
+        bigint id PK
+        uuid target_staff_id FK "Billing Officer"
+        uuid granted_by_admin_id FK "Hospital Admin"
+        timestamptz granted_at
+        timestamptz expires_at "30-min RLS window"
+        timestamptz revoked_at "NULL while active"
+    }
+
+    AUDIT_LOGS {
+        bigint id PK
+        uuid actor_staff_id FK
+        text actor_role
+        text action "ADMIT | DISPENSE | SETTLE | etc."
+        text entity_type
+        text entity_id
+        jsonb details "structured payload"
+        timestamptz created_at
+    }
+
+    STOCK_MOVEMENTS {
+        bigint id PK
+        bigint batch_id FK
+        text movement_type "SEED | ADD | CSV | DISPENSE | DISPOSAL"
+        int qty_delta "non-zero signed delta"
+        int balance_after "running qty >= 0"
+        bigint billing_ledger_id FK "NULL for restock/disposal"
+        text note
+        uuid performed_by FK
+        timestamptz created_at
+    }
+
+    PAYMENT_EVENTS {
+        bigint id PK
+        bigint billing_ledger_id FK
+        text event_type "SETTLED_PAID | PN_ISSUED | PN_PAID"
+        numeric amount "CHECK >= 0"
+        uuid performed_by FK
+        text performed_by_role
+        timestamptz created_at
+    }
+
+    ADMISSIONS {
+        bigint id PK
+        bigint patient_id FK
+        bigint bed_id FK
+        uuid admitted_by FK
+        timestamptz admitted_at
+        timestamptz discharged_at
+    }
+
+    APPOINTMENTS {
+        bigint id PK
+        bigint patient_id FK
+        bigint doctor_id FK
+        uuid booked_by FK
+        text status
+    }
+
+    MEDICATION_BATCHES {
+        bigint id PK
+        bigint medication_id FK
+        text batch_no
+        int stock_qty
+        text status
+        uuid disposed_by FK
+    }
+
+    BILLING_LEDGERS {
+        bigint id PK
+        text visit_type
+        text status "Active | Promissory Note | Paid"
+        text or_number UK
+        uuid issued_by FK
+        uuid paid_by FK
+    }
+
+    PRESCRIPTION_ITEMS {
+        bigint id PK
+        bigint billing_ledger_id FK
+        bigint batch_id FK
+        uuid dispensed_by FK
+        timestamptz dispensed_at
+    }
+
+    STAFF_PROFILES ||--o{ HISTORY_ACCESS_OVERRIDES : "receives override"
+    STAFF_PROFILES ||--o{ HISTORY_ACCESS_OVERRIDES : "admin grants"
+    STAFF_PROFILES ||--o{ AUDIT_LOGS : "records actor action"
+    STAFF_PROFILES ||--o{ STOCK_MOVEMENTS : "performs inventory op"
+    STAFF_PROFILES ||--o{ PAYMENT_EVENTS : "processes payment"
+    STAFF_PROFILES ||--o{ ADMISSIONS : "admits inpatient"
+    STAFF_PROFILES ||--o{ APPOINTMENTS : "books outpatient"
+    STAFF_PROFILES ||--o{ MEDICATION_BATCHES : "disposes expired lot"
+    STAFF_PROFILES ||--o{ BILLING_LEDGERS : "issues or collects"
+    STAFF_PROFILES ||--o{ PRESCRIPTION_ITEMS : "dispenses drug"
+    MEDICATION_BATCHES ||--o{ STOCK_MOVEMENTS : "tracks lot delta"
+    BILLING_LEDGERS |o--o{ STOCK_MOVEMENTS : "linked dispense"
+    BILLING_LEDGERS ||--o{ PAYMENT_EVENTS : "immutable milestones"
+    BILLING_LEDGERS ||--o{ PRESCRIPTION_ITEMS : "itemized lines"
+
+    classDef staff fill:#F5F3FF,stroke:#8B5CF6,color:#4C1D95,stroke-width:2px
+    classDef security fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D,stroke-width:2px
+    classDef audit fill:#FFFBEB,stroke:#D97706,color:#78350F,stroke-width:2px
+    classDef movement fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A,stroke-width:2px
+    classDef payment fill:#ECFDF5,stroke:#10B981,color:#064E3B,stroke-width:2px
+    classDef core fill:#F8FAFC,stroke:#64748B,color:#1E293B,stroke-width:2px
+
+    class STAFF_PROFILES staff
+    class HISTORY_ACCESS_OVERRIDES security
+    class AUDIT_LOGS audit
+    class STOCK_MOVEMENTS movement
+    class PAYMENT_EVENTS payment
+    class ADMISSIONS,APPOINTMENTS,MEDICATION_BATCHES,BILLING_LEDGERS,PRESCRIPTION_ITEMS core

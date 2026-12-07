@@ -1,0 +1,4 @@
+id,batch,name,form,price,stock,expiry
+DRUG-031,B2026-31,Cefuroxime,500mg tablet,28.50,120,2027-11-30
+DRUG-032,B2026-32,Azithromycin,500mg tablet,42.00,85,2027-09-15
+DRUG-033,B2026-33,Cetirizine,10mg tablet,8.50,200,2028-03-20

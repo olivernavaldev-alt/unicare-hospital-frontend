@@ -1966,6 +1966,10 @@ begin
         raise exception 'Billing ledger (%) is already %', p_billing_ledger_id, v_ledger.status;
     end if;
 
+    if p_payment_type = 'Promissory Note' and v_ledger.visit_type <> 'Inpatient' then
+        raise exception 'Promissory Note settlement is restricted to Inpatient (IPD) accounts only under RA 9439 (got %).', v_ledger.visit_type;
+    end if;
+
     if v_ledger.visit_type = 'Inpatient' and v_ledger.admission_id is not null then
         select ad.id, ad.stay_days, b.bed_label, r.room_name, r.ward_type, r.daily_rate
         into v_adm
