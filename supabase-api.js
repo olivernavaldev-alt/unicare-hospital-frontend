@@ -24,6 +24,7 @@
 
     function isConfigured() {
         const cfg = getConfig();
+        if (cfg && cfg.forceLocalPreview === true) return false;
         return Boolean(
             cfg &&
             typeof cfg.url === 'string' && cfg.url.trim().startsWith('http') &&

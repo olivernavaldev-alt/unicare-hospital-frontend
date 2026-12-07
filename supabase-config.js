@@ -8,5 +8,8 @@ window.UNICARE_SUPABASE_CONFIG = {
     url: 'https://hgypbldowxhlnysfdzho.supabase.co',
     publishableKey: 'sb_publishable_lMxn7X_mzHxEcOlYfcg-uA_DoEOmHOP',
     staffEmailDomain: 'unicare.recto.local',
-    enableRealtime: true
+    enableRealtime: true,
+    // true  = Local Preview: the page runs on the built-in demo hospital records (no database).
+    // false = connect to the live Supabase database above.
+    forceLocalPreview: true
 };
