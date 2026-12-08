@@ -5,11 +5,11 @@
  * Leave url/publishableKey empty to run in offline Local Preview mode.
  */
 window.UNICARE_SUPABASE_CONFIG = {
-    url: 'https://hgypbldowxhlnysfdzho.supabase.co',
-    publishableKey: 'sb_publishable_lMxn7X_mzHxEcOlYfcg-uA_DoEOmHOP',
+    url: 'https://cyguagncuscojsiktada.supabase.co',
+    publishableKey: 'sb_publishable_4aVfQvRHl2z_29ccgFxZKQ_DPhDoT6D',
     staffEmailDomain: 'unicare.recto.local',
     enableRealtime: true,
     // true  = Local Preview: the page runs on the built-in demo hospital records (no database).
     // false = connect to the live Supabase database above.
-    forceLocalPreview: true
+    forceLocalPreview: false
 };
