@@ -1,0 +1,17 @@
+.agents/
+.git/
+.vercel/
+docs/
+mascot-animation/
+scripts/
+supabase/
+WEBSITES.zip
+UNICARE_Groupmate_Testing_Guide.pdf
+unicare-v2-complete-updated-v14.html
+serve.mjs
+README.md
+GLOSSARY.md
+skills-lock.json
+.env
+.env.*
+node_modules/
