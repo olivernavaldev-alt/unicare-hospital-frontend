@@ -65,9 +65,9 @@ An integrated hospital operations single-page web application (SPA) built for **
 
 ## Architecture & Tech Stack
 
-- **Frontend (`unicare-v2-complete-updated-v15.html`):** Zero-build semantic HTML5, modern CSS (`@container` queries, native top-layer `<dialog>` & `popover`, WCAG 2.2 AA contrast tokens, `44px` coarse/touch targets, responsive card-mode tables), precompiled Tailwind utilities (`#tw-compiled`), and modular vanilla ES JavaScript.
+- **Frontend (`unicare-v2-complete-updated-v15.html`, `css/`, `js/`):** Zero-build semantic HTML5 (`<header>`, `<nav>`, `<main>`, `<section>`, `<aside>`, `<dialog>`), modular CSS (`css/tailwind.css` precompiled utilities + `css/styles.css` with `@container` queries, WCAG 2.2 AA contrast tokens, `44px` touch targets, responsive card-mode tables), and modular vanilla JS (`js/data-models.js`, `js/app-core.js`, `js/modules/*.js`, `js/main.js`).
 - **Database & Auth (`supabase-config.js`, `supabase-api.js`, `supabase/`):** Zero-build `@supabase/supabase-js` v2.49.4 ESM client connecting to Supabase PostgreSQL RPC endpoints, Row-Level Security / staff role verification, and optional Realtime updates.
-- **Production Hosting (`vercel.json`, `.vercelignore`):** Deployed statically on Vercel at `https://unicare-hospital-frontend.vercel.app/` with root rewrite (`/ -> /unicare-v2-complete-updated-v15.html`) and `Cache-Control: no-cache, must-revalidate` rules on HTML, `supabase-config.js`, and `supabase-api.js`.
+- **Production Hosting (`vercel.json`, `.vercelignore`):** Deployed statically on Vercel at `https://unicare-hospital-frontend.vercel.app/` with root rewrite (`/ -> /unicare-v2-complete-updated-v15.html`) and `Cache-Control: no-cache, must-revalidate` rules on HTML, CSS, and JS files.
 - **Local Static Server (`serve.mjs`):** Zero-dependency Node.js HTTP server serving `unicare-v2-complete-updated-v15.html` at `/` with path-traversal protection and proper MIME types.
 - **Deterministic Local Preview Mode:** Setting `forceLocalPreview: true` (or clearing `url`/`publishableKey`) in `supabase-config.js` switches the application to in-memory realistic demo data for offline demonstrations without modifying live Supabase records.
 
@@ -75,15 +75,16 @@ An integrated hospital operations single-page web application (SPA) built for **
 
 ## Project Structure
 
-- `unicare-v2-complete-updated-v15.html` — Primary active single-file web application
+- `unicare-v2-complete-updated-v15.html` — Semantic HTML5 application shell and view templates
+- `css/` — Modular stylesheets (`tailwind.css` utility layer, `styles.css` custom design tokens & component styles)
+- `js/` — Modular application scripts (`data-models.js`, `app-core.js`, `main.js`, and `modules/` for `inpatient.js`, `pharmacy.js`, `triage.js`, `billing.js`, `dashboard.js`)
+- `assets/` — Brand imagery and page favicon (`unicare-logo.png`, `unicare-mascot.png`, `unicare-sidebar.png`)
 - `serve.mjs` — Local Node.js HTTP development server (defaults to `unicare-v2-complete-updated-v15.html`)
 - `vercel.json` & `.vercelignore` — Vercel rewrite/cache configuration and static deployment exclusions
 - `supabase-config.js` — Public Supabase URL, publishable key, and `forceLocalPreview` mode toggle
 - `supabase-api.js` — Client adapter for Supabase Auth, hardened `signOut()`, RPC mutations, and Realtime subscriptions
 - `supabase/` — SQL setup, migrations (`migrations/`), full schema (`full_setup.sql`), and DBA verification script (`verify_dba.sql`)
-- `unicare-logo.png`, `unicare-mascot.png`, `unicare-sidebar.png` — UI brand assets and page favicon (`unicare-logo.png`)
 - `GLOSSARY.md` & `docs/` — Developer, submission, and UI/feature documentation
-- `unicare-v2-complete-updated-v14.html` — Preserved v14 baseline copy
 
 ---
 
