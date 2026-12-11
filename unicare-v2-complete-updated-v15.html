@@ -287,12 +287,29 @@ dialog#login-screen[open]:where(:not([data-closing]))::backdrop{
 dialog#add-drug-modal{max-inline-size:min(30rem,calc(100dvw - 1.5rem))}
 dialog#receipt-modal{max-inline-size:min(33rem,calc(100dvw - 1.5rem))}
 
-/* Login Portal Card */
+/* Login Portal Card & Auth Transition Overlay */
 .login-card{background:#fff;border:1px solid var(--uc-border);border-radius:22px;padding:clamp(1.25rem,1rem + 1.5vw,2rem);width:100%;box-shadow:0 24px 48px -12px rgba(0,0,0,.35)}
-.login-divider{border-bottom:1px solid #EAF0EB;padding-bottom:1.25rem;display:grid;grid-template-columns:2.25rem minmax(0,1fr) 2.25rem;align-items:center;gap:.5rem}
-.login-divider .ds-logo{grid-column:2;justify-self:center;max-inline-size:100%}
-.login-divider #login-close-btn{grid-column:3;justify-self:end;align-self:start;position:static}
+.login-divider{border-bottom:1px solid #EAF0EB;padding-bottom:1.25rem;display:flex;justify-content:center;align-items:center}
+.login-divider .ds-logo{max-inline-size:100%}
 .login-foot{display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:11.5px;color:var(--uc-text-muted);padding-top:.25rem}
+.auth-transition-overlay{
+  position:fixed;inset:0;z-index:90;
+  background:#0C3B2B;
+  display:grid;place-items:center;
+  padding:1.5rem;
+  font-family:"SF Pro Rounded",ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  transition:opacity .18s ease;
+}
+.auth-transition-inner{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.7rem;max-width:22rem}
+.auth-spinner{
+  width:2.5rem;height:2.5rem;border-radius:9999px;
+  border:3px solid rgba(185,230,195,.26);
+  border-top-color:#B9E6C3;
+  animation:uc-auth-spin .78s linear infinite;
+}
+@keyframes uc-auth-spin{to{transform:rotate(360deg)}}
+.auth-transition-title{font-size:1.05rem;font-weight:800;color:#fff;letter-spacing:-.01em}
+.auth-transition-sub{font-size:.8rem;font-weight:500;color:#B9E6C3}
 
 /* Official Settlement Receipt */
 .receipt-card{background:#fff;border:1px solid var(--uc-border);border-radius:22px;width:100%;padding:clamp(1.15rem,1rem + 1vw,1.75rem);box-shadow:0 24px 48px -12px rgba(12,59,43,.32);font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums;container:receipt-box / inline-size}
@@ -492,6 +509,8 @@ dialog#receipt-modal{max-inline-size:min(33rem,calc(100dvw - 1.5rem))}
   .hdr-popover[popover],
   #alert-banner[popover]{transition-duration:.08s}
   #sidebar{transition:none}
+  .auth-transition-overlay{transition:none}
+  .auth-spinner{animation:none;border-color:rgba(185,230,195,.5);border-top-color:#B9E6C3}
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*){animation:none!important}
@@ -1067,8 +1086,17 @@ select.field{
 <div id="sr-status-fallback" aria-live="polite" aria-atomic="true" class="visually-hidden"></div>
 <div id="sr-alert-fallback" aria-live="assertive" aria-atomic="true" class="visually-hidden"></div>
 
+<!-- === AUTHENTICATION TRANSITION OVERLAY === -->
+<div id="auth-transition-overlay" class="auth-transition-overlay hidden" role="status" aria-live="polite" aria-busy="true">
+  <div class="auth-transition-inner">
+    <div class="auth-spinner" aria-hidden="true"></div>
+    <p id="auth-transition-title" class="auth-transition-title">Signing out of UNICARE…</p>
+    <p id="auth-transition-sub" class="auth-transition-sub">Clearing your session securely</p>
+  </div>
+</div>
+
 <!-- === STAFF LOGIN / AUTHENTICATION MODAL DIALOG === -->
-<dialog id="login-screen" class="uc-dialog" aria-labelledby="login-dialog-title" closedby="closerequest">
+<dialog id="login-screen" class="uc-dialog" aria-labelledby="login-dialog-title" closedby="none">
   <div class="login-card space-y-5">
     <div class="login-divider">
       <h2 id="login-dialog-title" class="visually-hidden">Staff Sign In to UNICARE</h2>
@@ -1079,13 +1107,12 @@ select.field{
         </div>
         <img id="login-logo-img" width="187" height="64" alt="UNICARE — Recto Medical Hospital Operations System" onerror="this.parentElement.classList.remove('has-img');this.remove()">
       </div>
-      <button type="button" id="login-close-btn" command="close" commandfor="login-screen" aria-label="Close sign in dialog" class="receipt-close absolute right-0 top-0">×</button>
     </div>
     <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
-    <form id="login-form" novalidate onsubmit="handleStaffLogin(event)" aria-labelledby="login-dialog-title" class="space-y-4 font-data">
+    <form id="login-form" method="post" action="#login" novalidate onsubmit="handleStaffLogin(event)" aria-labelledby="login-dialog-title" class="space-y-4 font-data">
       <div class="form-group">
         <label for="login-username" class="lbl">Staff Username / Employee ID <span class="req-star" aria-hidden="true">*</span></label>
-        <input type="text" id="login-username" name="username" required minlength="3" pattern=".*\S.*" value="admin.recto" placeholder="e.g. frontdesk.01" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus data-error="login-username-error" class="field font-data">
+        <input type="text" id="login-username" name="username" required minlength="3" pattern=".*\S.*" placeholder="e.g. frontdesk.01" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus data-error="login-username-error" class="field font-data">
         <div id="login-username-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a staff username or employee ID (at least 3 characters).</span></div>
       </div>
       <div class="form-group">
@@ -1101,7 +1128,7 @@ select.field{
       <div class="form-group">
         <label for="login-password" class="lbl">Password <span class="req-star" aria-hidden="true">*</span></label>
         <div class="pw-wrap">
-          <input type="password" id="login-password" name="password" required minlength="4" value="••••••••" autocomplete="current-password" enterkeyhint="done" data-error="login-password-error" class="field font-data">
+          <input type="password" id="login-password" name="password" required minlength="4" placeholder="Enter your password" autocomplete="current-password" enterkeyhint="done" data-error="login-password-error" class="field font-data">
           <button type="button" id="toggle-login-password" class="pw-toggle" aria-pressed="false" aria-label="Show password" aria-describedby="login-pw-warning">
             <svg class="ic" id="toggle-login-password-ic" data-ic="eye"></svg>
           </button>
@@ -1145,7 +1172,7 @@ select.field{
     <!-- Sidebar photo slot (256x538, 47% opacity). Fill via PHOTO_URLS.sidebarHero or UI_ASSETS.sidebarPhoto. -->
     <div id="sidebar-hero" aria-hidden="true"><span class="ds-slot-label">Sidebar photo slot · 256×538</span></div>
     <div class="ds-hero-foot">
-      <button type="button" onclick="openLoginScreen()" class="w-full sidebar-logout-btn text-xs font-semibold text-white/90 hover:bg-white/10 py-2 rounded-xl transition flex items-center justify-center gap-1.5"><svg class="ic" data-ic="logout" style="width:.9rem;height:.9rem"></svg>Switch Role / Logout</button>
+      <button type="button" onclick="handleStaffLogout()" class="w-full sidebar-logout-btn text-xs font-semibold text-white/90 hover:bg-white/10 py-2 rounded-xl transition flex items-center justify-center gap-1.5"><svg class="ic" data-ic="logout" style="width:.9rem;height:.9rem"></svg>Log Out</button>
       <p class="text-[10px] text-white/90 opacity-75 text-center mt-1">UNICARE v2.0 • Recto Medical</p>
     </div>
   </div>
@@ -1208,9 +1235,9 @@ select.field{
             <p id="avatar-pop-desc" class="text-xs text-slate-600 leading-relaxed">Monitor isolation wards, pharmacy, outpatient queues and unified billing across Recto Medical.</p>
             <div id="avatar-pop-modules" class="flex flex-wrap gap-1 pt-0.5"></div>
           </div>
-          <button type="button" onclick="closeHeaderPopovers(); openLoginScreen();" class="btn btn-p w-full !py-2.5 !text-xs">
+          <button type="button" onclick="handleStaffLogout()" class="btn btn-p w-full !py-2.5 !text-xs">
             <svg class="ic" data-ic="logout" style="width:.95rem;height:.95rem"></svg>
-            <span>Switch Role / Logout</span>
+            <span>Log Out</span>
           </button>
         </div>
       </div>
@@ -1907,17 +1934,17 @@ select.field{
       <button type="button" command="close" commandfor="admin-unlock-modal" aria-label="Close Admin Authorization dialog" class="receipt-close">×</button>
     </div>
     <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
-    <form id="admin-unlock-form" novalidate onsubmit="handleAdminHistoryUnlock(event)" aria-labelledby="admin-unlock-title" class="space-y-4">
+    <form id="admin-unlock-form" autocomplete="off" novalidate onsubmit="handleAdminHistoryUnlock(event)" aria-labelledby="admin-unlock-title" class="space-y-4">
       <div class="form-group">
         <label for="admin-unlock-username" class="lbl">Admin Username <span class="req-star" aria-hidden="true">*</span></label>
         <span id="admin-unlock-username-hint" class="field-hint">Enter an authorized Hospital Administrator ID (e.g. admin.recto).</span>
-        <input type="text" id="admin-unlock-username" name="admin_username" required minlength="3" pattern=".*\S.*" placeholder="e.g. admin.recto" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus aria-describedby="admin-unlock-username-hint" data-error="admin-unlock-username-error" class="field font-data">
+        <input type="text" id="admin-unlock-username" name="admin_username" required minlength="3" pattern=".*\S.*" placeholder="e.g. admin.recto" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus aria-describedby="admin-unlock-username-hint" data-error="admin-unlock-username-error" class="field font-data">
         <div id="admin-unlock-username-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter an authorized Administrator username (e.g. admin.recto).</span></div>
       </div>
       <div class="form-group">
         <label for="admin-unlock-password" class="lbl">Admin Password <span class="req-star" aria-hidden="true">*</span></label>
         <div class="pw-wrap">
-          <input type="password" id="admin-unlock-password" name="admin_password" required minlength="4" placeholder="Enter admin password" autocomplete="current-password" enterkeyhint="done" data-error="admin-unlock-password-error" class="field font-data">
+          <input type="password" id="admin-unlock-password" name="admin_password" required minlength="4" placeholder="Enter admin password" autocomplete="new-password" enterkeyhint="done" data-error="admin-unlock-password-error" class="field font-data">
           <button type="button" id="toggle-admin-unlock-password" class="pw-toggle" aria-pressed="false" aria-label="Show admin password" aria-describedby="admin-unlock-pw-warning">
             <svg class="ic" id="toggle-admin-unlock-password-ic" data-ic="eye"></svg>
           </button>
@@ -3217,6 +3244,12 @@ const VIEW_LABELS = {
 let currentUsername = 'admin.recto';
 let activeViewId = 'dashboard';
 let isLiveSessionAuthenticated = false;
+let isAuthLocked = false;
+let isLoggingOut = false;
+
+function isAuthGateLocked() {
+    return isAuthLocked || (isSupabaseLive() && !isLiveSessionAuthenticated);
+}
 
 async function withButtonBusy(buttons, busyText, task) {
     const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
@@ -3242,27 +3275,23 @@ async function withButtonBusy(buttons, busyText, task) {
 }
 
 function syncAuthGateState(locked) {
+    isAuthLocked = Boolean(locked);
     const sidebar = document.getElementById('sidebar');
     const mainShell = document.getElementById('main-shell');
     const loginDlg = document.getElementById('login-screen');
-    const closeBtn = document.getElementById('login-close-btn');
 
     if (sidebar) {
-        sidebar.style.visibility = locked ? 'hidden' : '';
-        sidebar.inert = Boolean(locked);
+        sidebar.style.visibility = isAuthLocked ? 'hidden' : '';
+        sidebar.inert = isAuthLocked;
     }
     if (mainShell) {
-        mainShell.style.visibility = locked ? 'hidden' : '';
-        mainShell.inert = Boolean(locked);
+        mainShell.style.visibility = isAuthLocked ? 'hidden' : '';
+        mainShell.inert = isAuthLocked;
     }
     if (loginDlg) {
-        loginDlg.setAttribute('closedby', locked ? 'none' : 'closerequest');
+        loginDlg.setAttribute('closedby', 'none');
     }
-    if (closeBtn) {
-        closeBtn.classList.toggle('hidden', Boolean(locked));
-        closeBtn.disabled = Boolean(locked);
-    }
-    if (!locked) {
+    if (!isAuthLocked) {
         syncSidebarResponsive();
     } else {
         const mascot = document.getElementById('dash-mascot-slot');
@@ -3370,7 +3399,7 @@ function setupDialogsAndInvokerFallbacks() {
             }
         });
         dlg.addEventListener('cancel', (event) => {
-            if (dlg.id === 'login-screen' && isSupabaseLive() && !isLiveSessionAuthenticated) {
+            if (dlg.id === 'login-screen') {
                 if (event.cancelable) event.preventDefault();
                 return;
             }
@@ -3380,7 +3409,7 @@ function setupDialogsAndInvokerFallbacks() {
             }
         });
         dlg.addEventListener('command', (event) => {
-            if (dlg.id === 'login-screen' && event.command === 'close' && isSupabaseLive() && !isLiveSessionAuthenticated) {
+            if (dlg.id === 'login-screen' && event.command === 'close') {
                 if (event.cancelable) event.preventDefault();
                 return;
             }
@@ -3423,7 +3452,7 @@ function setupDialogsAndInvokerFallbacks() {
             if (cmd === 'show-modal' && target.tagName === 'DIALOG') {
                 openNativeDialog(target);
             } else if (cmd === 'close' && target.tagName === 'DIALOG') {
-                if (target.id === 'login-screen' && isSupabaseLive() && !isLiveSessionAuthenticated) return;
+                if (target.id === 'login-screen') return;
                 closeTopLayer(target);
             }
         });
@@ -3809,7 +3838,7 @@ function syncSidebarResponsive() {
     const mainShell = document.getElementById('main-shell');
     if (!btn || !sidebar) return;
 
-    if (isSupabaseLive() && !isLiveSessionAuthenticated) {
+    if (isAuthGateLocked()) {
         sidebar.inert = true;
         if (mainShell) mainShell.inert = true;
         const mascot = document.getElementById('dash-mascot-slot');
@@ -3899,7 +3928,7 @@ function positionDashboardMascot() {
     const gridRect = kpiGrid ? kpiGrid.getBoundingClientRect() : cardRect;
     const isTopRowCard = Math.abs(cardRect.top - gridRect.top) < 20;
 
-    if ((isSupabaseLive() && !isLiveSessionAuthenticated) || !isDashboardActive || !withinZoomLimit || effectiveWidth < 1280 || !isTopRowCard) {
+    if (isAuthGateLocked() || !isDashboardActive || !withinZoomLimit || effectiveWidth < 1280 || !isTopRowCard) {
         mascot.style.display = 'none';
         return;
     }
@@ -4252,17 +4281,131 @@ function setDialogInlineError(elId, message) {
     }
 }
 
+function setAuthTransitionOverlay(visible, title, sub) {
+    const overlay = document.getElementById('auth-transition-overlay');
+    if (!overlay) return;
+    const titleEl = document.getElementById('auth-transition-title');
+    const subEl = document.getElementById('auth-transition-sub');
+    if (titleEl && typeof title === 'string') titleEl.textContent = title;
+    if (subEl && typeof sub === 'string') subEl.textContent = sub;
+    overlay.setAttribute('aria-busy', visible ? 'true' : 'false');
+    overlay.classList.toggle('hidden', !visible);
+}
+
+function resetLoginFormState({ clearUsername = true } = {}) {
+    const userEl = document.getElementById('login-username');
+    const roleEl = document.getElementById('login-role');
+    const pwEl = document.getElementById('login-password');
+    const pwBtn = document.getElementById('toggle-login-password');
+    const pwIc = document.getElementById('toggle-login-password-ic');
+
+    if (clearUsername && userEl) userEl.value = '';
+    if (pwEl) {
+        pwEl.value = '';
+        pwEl.type = 'password';
+    }
+    if (pwBtn) {
+        pwBtn.setAttribute('aria-pressed', 'false');
+        pwBtn.setAttribute('aria-label', 'Show password');
+    }
+    if (pwIc) {
+        pwIc.dataset.ic = 'eye';
+        if (pwBtn) paintIcons(pwBtn);
+    }
+    setDialogInlineError('login-auth-error', '');
+    [userEl, roleEl, pwEl].forEach(el => {
+        if (!el) return;
+        el.classList.remove('user-invalid-fallback', 'user-valid-fallback');
+        if (typeof el.setCustomValidity === 'function') el.setCustomValidity('');
+        syncFieldAria(el, false);
+    });
+}
+
+function storeBrowserPasswordCredential(username, password, displayName) {
+    if (!username || !password) return;
+    try {
+        if (typeof window.PasswordCredential === 'function' && navigator.credentials && typeof navigator.credentials.store === 'function') {
+            const cred = new window.PasswordCredential({
+                id: username,
+                name: displayName || username,
+                password
+            });
+            Promise.resolve(navigator.credentials.store(cred)).catch(() => {});
+        }
+    } catch {}
+}
+
+function syncBrowserAuthRoute(routeHash, { push = false } = {}) {
+    const cleanHash = String(routeHash || 'dashboard').replace(/^#/, '');
+    const targetUrl = `#${cleanHash}`;
+    const state = { unicareAuth: !isAuthGateLocked(), view: cleanHash };
+    try {
+        if (push && typeof history.pushState === 'function') {
+            history.pushState(state, '', targetUrl);
+        } else if (typeof history.replaceState === 'function') {
+            history.replaceState(state, '', targetUrl);
+        }
+    } catch {}
+}
+
 function openLoginScreen() {
     closeHeaderPopovers();
     toggleSidebar(false, { restoreFocus: false });
     sessionHistoryOverride = false;
     renderSettlementHistory();
     setDialogInlineError('login-auth-error', '');
-    syncAuthGateState(isSupabaseLive() && !isLiveSessionAuthenticated);
+    syncAuthGateState(true);
+    document.title = 'Sign In | UNICARE — Recto Medical';
+    syncBrowserAuthRoute('login', { push: false });
     const dlg = document.getElementById('login-screen');
     const roleSel = document.getElementById('login-role');
-    if (roleSel) roleSel.value = currentRole;
+    if (roleSel && ROLE_META[currentRole]) roleSel.value = currentRole;
     openNativeDialog(dlg);
+    const userEl = document.getElementById('login-username');
+    if (userEl) {
+        requestAnimationFrame(() => {
+            try { userEl.focus({ preventScroll: true }); } catch {}
+        });
+    }
+}
+
+async function handleStaffLogout() {
+    if (isLoggingOut) return;
+    isLoggingOut = true;
+    try {
+        closeHeaderPopovers();
+        toggleSidebar(false, { restoreFocus: false });
+        hideAlert(false, true);
+        document.querySelectorAll('dialog.uc-dialog[open]').forEach(d => {
+            d.removeAttribute('data-closing');
+            try { d.close(); } catch { d.removeAttribute('open'); }
+        });
+
+        isLiveSessionAuthenticated = false;
+        syncAuthGateState(true);
+        setAuthTransitionOverlay(true, 'Signing out of UNICARE…', 'Clearing your session securely');
+
+        const minTransition = new Promise(resolve => setTimeout(resolve, 550));
+        const cleanupPromise = (async () => {
+            if (isSupabaseLive()) {
+                if (sessionHistoryOverride) {
+                    await window.UnicareBackend.revokeHistoryOverride().catch(() => {});
+                }
+                await window.UnicareBackend.signOut().catch(() => {});
+            }
+            sessionHistoryOverride = false;
+            currentUsername = '';
+            renderSettlementHistory();
+            resetLoginFormState({ clearUsername: true });
+        })();
+
+        await Promise.all([minTransition, cleanupPromise]);
+        openLoginScreen();
+        setAuthTransitionOverlay(false);
+    } finally {
+        setAuthTransitionOverlay(false);
+        isLoggingOut = false;
+    }
 }
 
 async function handleStaffLogin(e) {
@@ -4292,17 +4435,28 @@ async function handleStaffLogin(e) {
             const profile = await window.UnicareBackend.signIn(uname, pw, role);
             currentUsername = profile.username || uname;
             currentRole = profile.role || role;
+            const submittedUser = currentUsername;
+            const submittedPass = pw;
+            const submittedRole = currentRole;
+            const targetRoute = roleRoutes[currentRole] || "dashboard";
+
             const initials = getRoleInitials(currentRole, 'ST');
             document.getElementById('session-role-label').textContent = currentRole;
             document.getElementById('session-avatar').textContent = initials;
             setDialogInlineError('login-auth-error', '');
             await refreshFromSupabase();
             await window.UnicareBackend.subscribeRealtime(() => { refreshFromSupabase().catch(() => {}); });
+
+            storeBrowserPasswordCredential(submittedUser, submittedPass, submittedRole);
             isLiveSessionAuthenticated = true;
             syncAuthGateState(false);
             applyRoleNav();
-            switchView(roleRoutes[currentRole] || "dashboard", { animate: false, focusHeading: true });
+            switchView(targetRoute, { animate: false, focusHeading: true, syncRoute: false });
             await closeTopLayer(document.getElementById('login-screen'));
+            syncBrowserAuthRoute(targetRoute, { push: true });
+            setTimeout(() => {
+                if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: false });
+            }, 150);
             showAlert(`Supabase Session Authenticated: Logged in as ${currentRole} (${currentUsername}).`);
         } catch (err) {
             const errMsg = `Authentication Failed: ${err.message || 'Unable to sign in.'}`;
@@ -4318,17 +4472,30 @@ async function handleStaffLogin(e) {
         return;
     }
 
-    const initials = getRoleInitials(role, 'ST');
-    document.getElementById('session-role-label').textContent = role;
-    document.getElementById('session-avatar').textContent = initials;
-    closeTopLayer(document.getElementById('login-screen'));
+    const submittedUser = uname;
+    const submittedPass = pw;
+    const submittedRole = role;
+    const targetRoute = roleRoutes[role] || "dashboard";
 
+    storeBrowserPasswordCredential(submittedUser, submittedPass, submittedRole);
     currentUsername = uname;
     currentRole = role;
     sessionHistoryOverride = false;
+    isAuthLocked = false;
+    syncAuthGateState(false);
+
+    const initials = getRoleInitials(role, 'ST');
+    document.getElementById('session-role-label').textContent = role;
+    document.getElementById('session-avatar').textContent = initials;
+    await closeTopLayer(document.getElementById('login-screen'));
+
     applyRoleNav();
     renderSettlementHistory();
-    switchView(roleRoutes[role] || "dashboard", { focusHeading: true });
+    switchView(targetRoute, { focusHeading: true, syncRoute: false });
+    syncBrowserAuthRoute(targetRoute, { push: true });
+    setTimeout(() => {
+        if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: false });
+    }, 150);
     showAlert(`Session Authenticated: Logged in as ${role} (${uname}).`);
 }
 
@@ -4337,7 +4504,7 @@ function switchView(viewId, options = {}) {
         showAlert('Access restricted: your role cannot open this module.', true);
         return;
     }
-    const { animate = true, focusHeading = true } = options;
+    const { animate = true, focusHeading = true, syncRoute = true } = options;
     activeViewId = viewId;
     toggleSidebar(false, { restoreFocus: false });
     closeHeaderPopovers();
@@ -4356,6 +4523,9 @@ function switchView(viewId, options = {}) {
             targetNav.setAttribute('aria-current', 'page');
         }
         document.title = `${VIEW_LABELS[viewId] || 'Operations'} | UNICARE — Recto Medical`;
+        if (syncRoute && !isAuthGateLocked()) {
+            syncBrowserAuthRoute(viewId, { push: false });
+        }
         const mainScroll = document.getElementById('main-scroll');
         if (mainScroll) mainScroll.scrollTop = 0;
         positionDashboardMascot();
@@ -7009,15 +7179,27 @@ document.addEventListener("DOMContentLoaded", () => {
     switchView('dashboard', { animate: false, focusHeading: false });
     syncSidebarResponsive();
 
+    window.addEventListener('popstate', () => {
+        if (isAuthGateLocked()) {
+            syncAuthGateState(true);
+            syncBrowserAuthRoute('login', { push: false });
+            const loginDlg = document.getElementById('login-screen');
+            if (loginDlg && !loginDlg.open) {
+                openLoginScreen();
+            }
+        }
+    });
+
     if (isSupabaseLive()) {
         syncAuthGateState(true);
-        const loginPw = document.getElementById('login-password');
-        if (loginPw) loginPw.value = '';
+        resetLoginFormState({ clearUsername: true });
+        setAuthTransitionOverlay(true, 'Restoring UNICARE session…', 'Connecting to Recto Medical');
         (async () => {
             try {
                 const profile = await window.UnicareBackend.restoreSession();
                 if (!profile) {
                     isLiveSessionAuthenticated = false;
+                    resetLoginFormState({ clearUsername: true });
                     openLoginScreen();
                     return;
                 }
@@ -7037,11 +7219,16 @@ document.addEventListener("DOMContentLoaded", () => {
                     "Hospital Pharmacist": "pharmacy",
                     "Billing & Discharge Officer": "billing"
                 };
-                switchView(roleRoutes[currentRole] || 'dashboard', { animate: false, focusHeading: false });
+                const targetRoute = roleRoutes[currentRole] || 'dashboard';
+                switchView(targetRoute, { animate: false, focusHeading: false });
+                syncBrowserAuthRoute(targetRoute, { push: false });
             } catch (err) {
                 isLiveSessionAuthenticated = false;
+                resetLoginFormState({ clearUsername: true });
                 openLoginScreen();
                 showAlert(`Supabase Connection Notice: ${err.message || 'Sign in to connect.'}`, true);
+            } finally {
+                setAuthTransitionOverlay(false);
             }
         })();
     } else {

@@ -93,6 +93,26 @@
         return `₱${Number(amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
 
+    function clearStoredSupabaseSessions() {
+        const storages = [];
+        try { if (globalObj.localStorage) storages.push(globalObj.localStorage); } catch {}
+        try { if (globalObj.sessionStorage) storages.push(globalObj.sessionStorage); } catch {}
+        storages.forEach(store => {
+            try {
+                const keysToRemove = [];
+                for (let i = 0; i < store.length; i++) {
+                    const key = store.key(i);
+                    if (key && key.startsWith('sb-') && key.includes('-auth-token')) {
+                        keysToRemove.push(key);
+                    }
+                }
+                keysToRemove.forEach(key => {
+                    try { store.removeItem(key); } catch {}
+                });
+            } catch {}
+        });
+    }
+
     async function fetchProfile(client) {
         const { data, error } = await client.rpc('get_my_staff_profile');
         if (error) throw new Error(error.message || 'Unable to verify staff profile');
@@ -113,22 +133,38 @@
 
         const profile = await fetchProfile(client);
         if (selectedRole && profile.role !== selectedRole) {
-            await client.auth.signOut();
-            _currentProfile = null;
+            await signOut();
             throw new Error(`Role Mismatch: Account "${profile.username}" is assigned to "${profile.role}", not "${selectedRole}".`);
         }
         return profile;
     }
 
     async function signOut() {
-        if (!isConfigured()) return;
-        const client = await getClient();
-        if (_realtimeChannel && typeof client.removeChannel === 'function') {
-            try { await client.removeChannel(_realtimeChannel); } catch {}
-            _realtimeChannel = null;
+        clearTimeout(_refreshTimer);
+        _refreshTimer = null;
+        if (!isConfigured()) {
+            _currentProfile = null;
+            clearStoredSupabaseSessions();
+            return;
         }
-        await client.auth.signOut();
-        _currentProfile = null;
+        try {
+            const client = await getClient();
+            if (_realtimeChannel && typeof client.removeChannel === 'function') {
+                try { await client.removeChannel(_realtimeChannel); } catch {}
+                _realtimeChannel = null;
+            }
+            try {
+                await client.auth.signOut();
+            } catch {
+                try {
+                    await client.auth.signOut({ scope: 'local' });
+                } catch {}
+            }
+        } finally {
+            _realtimeChannel = null;
+            _currentProfile = null;
+            clearStoredSupabaseSessions();
+        }
     }
 
     async function restoreSession() {
