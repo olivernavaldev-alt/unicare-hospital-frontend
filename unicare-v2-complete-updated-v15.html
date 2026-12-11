@@ -4293,13 +4293,24 @@ function setAuthTransitionOverlay(visible, title, sub) {
 }
 
 function resetLoginFormState({ clearUsername = true } = {}) {
+    const formEl = document.getElementById('login-form');
     const userEl = document.getElementById('login-username');
     const roleEl = document.getElementById('login-role');
     const pwEl = document.getElementById('login-password');
     const pwBtn = document.getElementById('toggle-login-password');
     const pwIc = document.getElementById('toggle-login-password-ic');
 
-    if (clearUsername && userEl) userEl.value = '';
+    const preservedUser = !clearUsername && userEl ? userEl.value : '';
+    const preservedRole = roleEl ? roleEl.value : '';
+
+    if (formEl) formEl.reset();
+
+    if (userEl) {
+        userEl.value = clearUsername ? '' : preservedUser;
+    }
+    if (roleEl && preservedRole && ROLE_META[preservedRole]) {
+        roleEl.value = preservedRole;
+    }
     if (pwEl) {
         pwEl.value = '';
         pwEl.type = 'password';
@@ -4317,6 +4328,8 @@ function resetLoginFormState({ clearUsername = true } = {}) {
         if (!el) return;
         el.classList.remove('user-invalid-fallback', 'user-valid-fallback');
         if (typeof el.setCustomValidity === 'function') el.setCustomValidity('');
+        const group = el.closest('.form-group');
+        if (group) group.removeAttribute('data-invalid');
         syncFieldAria(el, false);
     });
 }
@@ -4455,7 +4468,7 @@ async function handleStaffLogin(e) {
             await closeTopLayer(document.getElementById('login-screen'));
             syncBrowserAuthRoute(targetRoute, { push: true });
             setTimeout(() => {
-                if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: false });
+                if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: true });
             }, 150);
             showAlert(`Supabase Session Authenticated: Logged in as ${currentRole} (${currentUsername}).`);
         } catch (err) {
@@ -4494,7 +4507,7 @@ async function handleStaffLogin(e) {
     switchView(targetRoute, { focusHeading: true, syncRoute: false });
     syncBrowserAuthRoute(targetRoute, { push: true });
     setTimeout(() => {
-        if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: false });
+        if (!isAuthGateLocked()) resetLoginFormState({ clearUsername: true });
     }, 150);
     showAlert(`Session Authenticated: Logged in as ${role} (${uname}).`);
 }
