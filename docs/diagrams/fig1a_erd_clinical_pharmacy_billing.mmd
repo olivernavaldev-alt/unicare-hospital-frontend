@@ -1,0 +1,165 @@
+%% Figure 1A: UNICARE (Recto Medical) — Core Clinical, Pharmacy & Billing 3NF ERD
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+%% Matches supabase/migrations/001_schema.sql (13 Core Operational Tables)
+
+erDiagram
+    ROOMS {
+        bigint id PK
+        text room_code UK
+        text room_name
+        text ward_type
+        text contagious_status "Contagious | Non-Contagious"
+        numeric daily_rate
+    }
+
+    ILLNESS_CATEGORIES {
+        text category_name PK
+        text contagious_status "Contagious | Non-Contagious"
+        bigint suggested_doctor_id FK
+    }
+
+    ROOM_ALLOWED_ILLNESSES {
+        bigint room_id PK,FK
+        text illness_category PK,FK
+    }
+
+    BEDS {
+        bigint id PK
+        bigint room_id FK
+        text bed_label UK
+        boolean is_active
+    }
+
+    DOCTORS {
+        bigint id PK
+        text full_name UK
+        text specialty
+        numeric consultation_fee
+        boolean is_active
+    }
+
+    PATIENTS {
+        bigint id PK
+        text mrn UK "PT-YYYY-XXXX"
+        text full_name
+        text normalized_name "generated lowercase"
+        timestamptz created_at
+    }
+
+    ADMISSIONS {
+        bigint id PK
+        bigint patient_id FK
+        bigint bed_id FK "1 active max per bed"
+        bigint attending_doctor_id FK
+        text contagious_status
+        text illness_category FK
+        int stay_days "1 to 365"
+        timestamptz admitted_at
+        timestamptz discharged_at "NULL while admitted"
+    }
+
+    APPOINTMENTS {
+        bigint id PK
+        bigint patient_id FK
+        bigint doctor_id FK
+        date appointment_date
+        text time_slot "09:00 AM - 04:00 PM"
+        text status "Active | Settled | Cancelled"
+        timestamptz settled_at "max 3 active per slot"
+    }
+
+    BILLING_LEDGERS {
+        bigint id PK
+        text visit_type "Inpatient | Outpatient | Walk-In OTC"
+        bigint patient_id FK "NULL for OTC"
+        bigint admission_id FK,UK "1:1 IPD ledger"
+        bigint appointment_id FK,UK "1:1 OPD ledger"
+        text walkin_ticket_code UK "OTC-XXXX"
+        bigint doctor_id FK
+        numeric doctor_fee_snapshot
+        text status "Active | Promissory Note | Paid"
+        text or_number UK "OR-YYYY-MMDD-XX"
+        numeric room_cost
+        numeric doctor_cost
+        numeric pharmacy_cost
+        numeric gross_subtotal
+        numeric discount_amount
+        numeric surcharge_amount
+        numeric settled_total
+    }
+
+    DAILY_RECEIPT_COUNTERS {
+        date receipt_date PK
+        int last_seq "atomic daily OR counter"
+    }
+
+    MEDICATIONS {
+        bigint id PK
+        text drug_code UK
+        text generic_name
+        text dosage_form
+        numeric unit_price
+        int low_stock_limit
+    }
+
+    MEDICATION_BATCHES {
+        bigint id PK
+        bigint medication_id FK "1 Active lot max"
+        text batch_no
+        int stock_qty "CHECK >= 0"
+        date expiry_date "Blocked if <=30 days"
+        text status "Active | Disposed | Superseded"
+        timestamptz disposed_at
+    }
+
+    PRESCRIPTION_ITEMS {
+        bigint id PK
+        bigint billing_ledger_id FK
+        bigint medication_id FK
+        bigint batch_id FK
+        text drug_name_snapshot
+        text dosage_form_snapshot
+        int qty "CHECK > 0"
+        numeric unit_price_snapshot "price at dispense"
+        numeric subtotal "generated qty * price"
+    }
+
+    ROOMS ||--o{ BEDS : "contains"
+    ROOMS ||--o{ ROOM_ALLOWED_ILLNESSES : "permits wing"
+    ILLNESS_CATEGORIES ||--o{ ROOM_ALLOWED_ILLNESSES : "mapped to"
+    DOCTORS ||--o{ ILLNESS_CATEGORIES : "suggested specialist"
+    BEDS ||--o{ ADMISSIONS : "houses (1 active max)"
+    DOCTORS ||--o{ ADMISSIONS : "attends"
+    ILLNESS_CATEGORIES ||--o{ ADMISSIONS : "classifies"
+    PATIENTS ||--o{ ADMISSIONS : "admitted in"
+    DOCTORS ||--o{ APPOINTMENTS : "consults"
+    PATIENTS ||--o{ APPOINTMENTS : "books triage"
+    PATIENTS |o--o{ BILLING_LEDGERS : "owns account"
+    DOCTORS |o--o{ BILLING_LEDGERS : "billed fee"
+    ADMISSIONS ||--o| BILLING_LEDGERS : "opens IPD ledger"
+    APPOINTMENTS ||--o| BILLING_LEDGERS : "opens OPD ledger"
+    DAILY_RECEIPT_COUNTERS ||..o{ BILLING_LEDGERS : "generates OR seq"
+    MEDICATIONS ||--o{ MEDICATION_BATCHES : "stocked as lots"
+    BILLING_LEDGERS ||--o{ PRESCRIPTION_ITEMS : "itemizes charges"
+    MEDICATIONS ||--o{ PRESCRIPTION_ITEMS : "catalog ref"
+    MEDICATION_BATCHES ||--o{ PRESCRIPTION_ITEMS : "dispensed from lot"
+
+    classDef ward fill:#FFF7ED,stroke:#F59E0B,color:#7C2D12,stroke-width:2px
+    classDef clinical fill:#ECFEFF,stroke:#06B6D4,color:#164E63,stroke-width:2px
+    classDef patient fill:#FDF4FF,stroke:#D946EF,color:#701A75,stroke-width:2px
+    classDef ipd fill:#F0FDFA,stroke:#14B8A6,color:#134E4A,stroke-width:2px
+    classDef opd fill:#ECFDF5,stroke:#22C55E,color:#14532D,stroke-width:2px
+    classDef billing fill:#F7FEE7,stroke:#84CC16,color:#365314,stroke-width:2px
+    classDef med fill:#FEFCE8,stroke:#EAB308,color:#713F12,stroke-width:2px
+    classDef batch fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A,stroke-width:2px
+    classDef rx fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D,stroke-width:2px
+
+    class ROOMS,BEDS,ILLNESS_CATEGORIES,ROOM_ALLOWED_ILLNESSES ward
+    class DOCTORS clinical
+    class PATIENTS patient
+    class ADMISSIONS ipd
+    class APPOINTMENTS opd
+    class BILLING_LEDGERS,DAILY_RECEIPT_COUNTERS billing
+    class MEDICATIONS med
+    class MEDICATION_BATCHES batch
+    class PRESCRIPTION_ITEMS rx

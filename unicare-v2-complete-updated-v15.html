@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="text-scale" content="scale">
+<meta name="theme-color" content="#0C3B2B">
+<title>UNICARE | Hospital Operations Management System — Recto Medical</title>
+<link rel="icon" type="image/png" href="assets/unicare-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tailwind.css">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="font-sans text-slate-800 antialiased h-screen overflow-hidden flex">
+
+<!-- Skip Navigation Link (WCAG 2.4.1) -->
+<a href="#main-scroll" id="skip-to-main" class="skip-link visually-hidden">Skip to main content</a>
+
+<!-- Centralized Screen-Reader Live Regions (present in DOM on load) -->
+<div id="form-error-announcer" aria-live="polite" class="visually-hidden"></div>
+<p class="visually-hidden" id="sr-announcer-context">Hospital status announcements</p>
+<div id="sr-status-fallback" aria-live="polite" aria-atomic="true" class="visually-hidden"></div>
+<div id="sr-alert-fallback" aria-live="assertive" aria-atomic="true" class="visually-hidden"></div>
+
+<!-- === AUTHENTICATION TRANSITION OVERLAY === -->
+<div id="auth-transition-overlay" class="auth-transition-overlay hidden" role="status" aria-live="polite" aria-busy="true">
+  <div class="auth-transition-inner">
+    <div class="auth-spinner" aria-hidden="true"></div>
+    <p id="auth-transition-title" class="auth-transition-title">Signing out of UNICARE…</p>
+    <p id="auth-transition-sub" class="auth-transition-sub">Clearing your session securely</p>
+  </div>
+</div>
+
+<!-- === STAFF LOGIN / AUTHENTICATION MODAL DIALOG === -->
+<dialog id="login-screen" class="uc-dialog" aria-labelledby="login-dialog-title" closedby="none">
+  <div class="login-card space-y-5">
+    <div class="login-divider">
+      <h2 id="login-dialog-title" class="visually-hidden">Staff Sign In to UNICARE</h2>
+      <div class="ds-logo" id="login-logo-slot">
+        <div class="ds-logo-fallback">
+          <svg class="ic" data-ic="plus" style="stroke-width:3;width:26px;height:26px"></svg>
+          <div><b>UNICARE</b><small>RECTO MEDICAL • HOSPITAL OPERATIONS SYSTEM</small></div>
+        </div>
+        <img id="login-logo-img" width="187" height="64" alt="UNICARE — Recto Medical Hospital Operations System" onerror="this.parentElement.classList.remove('has-img');this.remove()">
+      </div>
+    </div>
+    <div id="login-primary-panel" class="space-y-4">
+      <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
+      <form id="login-form" method="post" action="#login" novalidate onsubmit="handleStaffLogin(event)" aria-labelledby="login-dialog-title" class="space-y-4 font-data">
+        <div class="form-group">
+          <label for="login-username" class="lbl">Staff Username / Employee ID <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="login-username" name="username" required minlength="3" pattern=".*\S.*" placeholder="e.g. frontdesk.01" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus data-error="login-username-error" class="field font-data">
+          <div id="login-username-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a staff username or employee ID (at least 3 characters).</span></div>
+        </div>
+        <div class="form-group">
+          <label for="login-role" class="lbl">Department Role <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="login-role" name="role" required data-error="login-role-error" class="field font-data">
+            <option value="Hospital Administrator">Hospital Administrator (Full Access)</option>
+            <option value="Front Desk & Admissions Staff">Front Desk &amp; Admissions Staff</option>
+            <option value="Attending Physician / Clinical">Attending Physician / Clinical</option>
+            <option value="Hospital Pharmacist">Hospital Pharmacist / Dispensary Staff</option>
+            <option value="Billing & Discharge Officer">Billing &amp; Discharge Officer</option>
+          </select>
+          <div id="login-role-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a department role.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="login-password" class="lbl">Password <span class="req-star" aria-hidden="true">*</span></label>
+          <div class="pw-wrap">
+            <input type="password" id="login-password" name="password" required minlength="4" placeholder="Enter your password" autocomplete="current-password" enterkeyhint="done" data-error="login-password-error" class="field font-data">
+            <button type="button" id="toggle-login-password" class="pw-toggle" aria-pressed="false" aria-label="Show password" aria-describedby="login-pw-warning">
+              <svg class="ic" id="toggle-login-password-ic" data-ic="eye"></svg>
+            </button>
+          </div>
+          <div class="login-forgot-row">
+            <button type="button" id="open-forgot-password-btn" onclick="toggleLoginRecoveryPanel(true)" class="login-forgot-btn">Forgot Password?</button>
+          </div>
+          <span id="login-pw-warning" class="visually-hidden">Warning: this will display your password on the screen.</span>
+          <div id="login-password-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter your password (at least 4 characters).</span></div>
+        </div>
+        <div id="login-auth-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"></div>
+        <button type="submit" id="login-submit-btn" class="btn btn-p w-full !py-3 !text-sm font-data">Sign In to UNICARE</button>
+      </form>
+    </div>
+
+    <div id="forgot-password-panel" class="hidden space-y-4">
+      <div class="login-recovery-card">
+        <p class="font-bold text-brand-900 flex items-center gap-1.5"><svg class="ic" data-ic="key" style="width:15px;height:15px"></svg><span>RA 10173 Controlled Staff Password Recovery</span></p>
+        <p class="mt-1 text-xs text-slate-600">Submit a verified reset ticket below. The Hospital Administrator reviews and issues temporary credentials after employee verification.</p>
+      </div>
+      <form id="forgot-password-form" novalidate onsubmit="handleForgotPasswordSubmit(event)" class="space-y-3 font-data">
+        <div class="form-group">
+          <label for="forgot-username" class="lbl">Staff Username / Employee ID <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="forgot-username" name="forgot_username" required minlength="3" pattern=".*\S.*" placeholder="e.g. frontdesk.01" autocorrect="off" autocapitalize="none" spellcheck="false" data-error="forgot-username-error" class="field font-data">
+          <div id="forgot-username-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter your staff username (at least 3 characters).</span></div>
+        </div>
+        <div class="form-group">
+          <label for="forgot-role" class="lbl">Department Role <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="forgot-role" name="forgot_role" required class="field font-data">
+            <option value="Hospital Administrator">Hospital Administrator</option>
+            <option value="Front Desk & Admissions Staff">Front Desk &amp; Admissions Staff</option>
+            <option value="Attending Physician / Clinical">Attending Physician / Clinical</option>
+            <option value="Hospital Pharmacist">Hospital Pharmacist</option>
+            <option value="Billing & Discharge Officer">Billing &amp; Discharge Officer</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="forgot-note" class="lbl">Workstation / Verification Note</label>
+          <input type="text" id="forgot-note" name="forgot_note" maxlength="140" placeholder="e.g. Admitting Counter 1 • ext 204" class="field font-data">
+        </div>
+        <div id="forgot-recovery-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"></div>
+        <div id="forgot-recovery-status" role="status" class="hidden login-recovery-card"></div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="toggleLoginRecoveryPanel(false)" class="btn btn-s flex-1">Back to Sign In</button>
+          <button type="submit" class="btn btn-p flex-1">Request Reset</button>
+        </div>
+      </form>
+    </div>
+    <div class="login-foot font-data">
+      <svg class="ic text-brand-700" data-ic="shield" style="width:14px;height:14px"></svg>
+      <span>Role-Based Access Control</span>
+    </div>
+  </div>
+</dialog>
+
+<div id="sidebar-scrim" onclick="toggleSidebar(false)" aria-hidden="true" class="hidden fixed inset-0 bg-black/40 z-50 lg:hidden"></div>
+
+<!-- === SIDE NAVIGATION BAR / RESPONSIVE MOBILE DRAWER === -->
+<aside id="sidebar" aria-label="Primary navigation" class="w-64 m-3 mr-0 rounded-[28px] text-white flex flex-col shrink-0 overflow-hidden shadow-xl">
+  <!-- Brand: UNICARE logo slot (187x64). Set UI_ASSETS.logo in the script at the bottom to use your exported PNG. -->
+  <div class="ds-brand">
+    <button type="button" id="sidebar-close-btn" onclick="toggleSidebar(false)" aria-label="Close navigation menu">×</button>
+    <div class="ds-logo" id="brand-logo-slot">
+      <div class="ds-logo-fallback"><svg class="ic" data-ic="plus" style="stroke-width:3;width:26px;height:26px"></svg><div><b>UNICARE</b><small>RECTO MEDICAL</small></div></div>
+      <img id="brand-logo-img" width="187" height="64" alt="UNICARE — Recto Medical Hospital Operations System" onerror="this.parentElement.classList.remove('has-img');this.remove()">
+    </div>
+  </div>
+  <nav aria-label="Hospital modules" class="px-3 pt-2">
+    <ul role="list" class="space-y-1">
+      <li><button type="button" onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn"><svg class="ic" data-ic="grid"></svg><span>Operations Dashboard</span></button></li>
+      <li><button type="button" onclick="switchView('patients')" id="nav-patients" class="nav-btn"><svg class="ic" data-ic="users"></svg><span>Patient Registry (MPI)</span></button></li>
+      <li><button type="button" onclick="switchView('inpatient')" id="nav-inpatient" class="nav-btn"><svg class="ic" data-ic="bed"></svg><span>Inpatient Wards (IPD)</span></button></li>
+      <li><button type="button" onclick="switchView('clearances')" id="nav-clearances" class="nav-btn"><svg class="ic" data-ic="clipboardCheck"></svg><span>Discharge Clearances</span></button></li>
+      <li><button type="button" onclick="switchView('pharmacy')" id="nav-pharmacy" class="nav-btn"><svg class="ic" data-ic="medicine"></svg><span>Central Pharmacy</span></button></li>
+      <li><button type="button" onclick="switchView('triage')" id="nav-triage" class="nav-btn"><svg class="ic" data-ic="opd"></svg><span>Outpatient Triage (OPD)</span></button></li>
+      <li><button type="button" onclick="switchView('billing')" id="nav-billing" class="nav-btn"><svg class="ic" data-ic="invoice"></svg><span>Billing &amp; Discharge</span></button></li>
+      <li><button type="button" onclick="switchView('audit')" id="nav-audit" class="nav-btn"><svg class="ic" data-ic="history"></svg><span>Audit Logs &amp; Security</span></button></li>
+    </ul>
+  </nav>
+  <div class="ds-hero">
+    <div class="ds-hero-art"></div>
+    <!-- Sidebar photo slot (256x538, 47% opacity). Fill via PHOTO_URLS.sidebarHero or UI_ASSETS.sidebarPhoto. -->
+    <div id="sidebar-hero" aria-hidden="true"><span class="ds-slot-label">Sidebar photo slot · 256×538</span></div>
+    <div class="ds-hero-foot">
+      <button type="button" onclick="handleStaffLogout()" class="w-full sidebar-logout-btn text-xs font-semibold text-white/90 hover:bg-white/10 py-2 rounded-xl transition flex items-center justify-center gap-1.5"><svg class="ic" data-ic="logout" style="width:.9rem;height:.9rem"></svg>Log Out</button>
+      <p class="text-[10px] text-white/90 opacity-75 text-center mt-1">UNICARE v2.0 • Recto Medical</p>
+    </div>
+  </div>
+</aside>
+
+<!-- === MAIN CONTENT AREA === -->
+<div id="main-shell" class="flex-1 flex flex-col min-w-0 relative">
+  <header class="ds-topbar px-4 sm:px-5 lg:px-8 pt-4 sm:pt-6 pb-2 flex items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <button type="button" id="sidebar-toggle-btn" onclick="toggleSidebar()" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar" class="btn btn-s !p-2.5 shrink-0"><svg class="ic" data-ic="menu"></svg></button>
+      <div class="min-w-0">
+        <h1 id="header-greeting" class="ds-title truncate">Good morning</h1>
+        <p id="header-sub" class="text-xs lg:text-sm text-slate-500 mt-0.5 truncate">Recto Medical Operations Console</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <span class="hidden sm:inline text-xs text-slate-400">Session: <strong id="session-role-label" class="text-slate-700 font-semibold">Hospital Administrator</strong></span>
+
+      <!-- Compact Sound On / Muted Toggle (Outline Icon, No Container) -->
+      <button type="button" id="sfx-toggle-btn" onclick="toggleUnicareSfx()" aria-label="Mute interface sounds" aria-pressed="true" title="Interface sounds: On" class="sfx-toggle-btn">
+        <svg class="ic" data-ic="volumeOn"></svg>
+      </button>
+
+      <!-- Notification Bell & Native Top-Layer Popover -->
+      <div class="relative" id="notif-menu-wrap">
+        <button type="button" id="notif-bell-btn" popovertarget="notif-popover" aria-label="Notifications" aria-expanded="false" aria-controls="notif-popover" class="w-11 h-11 rounded-full bg-white border border-brand-200 grid place-items-center text-slate-700 hover:bg-brand-50 relative transition">
+          <svg class="ic" data-ic="bell"></svg>
+          <span id="bell-dot" aria-hidden="true" class="hidden absolute top-2 right-2.5 w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
+        <div id="notif-popover" popover="auto" aria-labelledby="notif-popover-title" class="hdr-popover space-y-3.5">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <h2 id="notif-popover-title" class="text-base font-extrabold text-slate-900">Notifications</h2>
+              <span id="notif-unread-pill" class="chip chip-green">0 New</span>
+            </div>
+            <button type="button" onclick="markAllNotificationsRead()" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">Mark all read</button>
+          </div>
+          <div class="uc-tablist uc-tablist-soft" focusgroup="tablist nomemory" role="tablist" aria-label="Filter notifications">
+            <button type="button" role="tab" aria-selected="true" focusgroupstart id="notif-filter-all" onclick="setNotifFilter('all')" class="pill-tab pill-tab-active">All</button>
+            <button type="button" role="tab" aria-selected="false" id="notif-filter-unread" onclick="setNotifFilter('unread')" class="pill-tab">Unread</button>
+          </div>
+          <ul id="notif-feed-list" role="list" class="notif-scroll uc-scroll pr-1"></ul>
+        </div>
+      </div>
+
+      <!-- Clickable Session Avatar & Profile Native Popover -->
+      <div class="relative" id="avatar-menu-wrap">
+        <button type="button" id="session-avatar" popovertarget="avatar-popover" aria-label="Account and role info" aria-expanded="false" aria-controls="avatar-popover" class="ds-avatar cursor-pointer transition hover:shadow-sm">HA</button>
+        <div id="avatar-popover" popover="auto" aria-labelledby="avatar-pop-role" class="hdr-popover space-y-4">
+          <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+            <div id="avatar-pop-badge" aria-hidden="true" class="w-11 h-11 rounded-full bg-brand-800 text-white font-extrabold text-sm grid place-items-center shrink-0">HA</div>
+            <div class="min-w-0 flex-1">
+              <h2 id="avatar-pop-role" class="text-sm font-extrabold text-slate-900 truncate">Hospital Administrator</h2>
+              <p class="text-xs text-slate-500 truncate">ID: <span id="avatar-pop-username" class="font-semibold text-slate-700">admin.recto</span></p>
+            </div>
+            <span class="chip chip-green shrink-0">Active</span>
+          </div>
+          <div class="bg-brand-50 border border-brand-100 rounded-2xl p-3 space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-brand-800">Role Access &amp; Console Scope</p>
+            <p id="avatar-pop-desc" class="text-xs text-slate-600 leading-relaxed">Monitor isolation wards, pharmacy, outpatient queues and unified billing across Recto Medical.</p>
+            <div id="avatar-pop-modules" class="flex flex-wrap gap-1 pt-0.5"></div>
+          </div>
+          <button type="button" onclick="handleStaffLogout()" class="btn btn-p w-full !py-2.5 !text-xs">
+            <svg class="ic" data-ic="logout" style="width:.95rem;height:.95rem"></svg>
+            <span>Log Out</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Accessible Top-Layer Toast Notification Region -->
+  <div id="toast-region" role="region" aria-label="Status notifications">
+    <div id="alert-banner" popover="manual" class="bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-semibold">
+      <span id="alert-icon-wrap" aria-hidden="true" class="w-7 h-7 rounded-full bg-brand-800 text-white grid place-items-center shrink-0">
+        <svg class="ic" data-ic="bell" style="width:15px;height:15px"></svg>
+      </span>
+      <span id="alert-message" class="leading-snug flex-1 min-w-0"></span>
+      <button type="button" id="alert-close-btn" onclick="hideAlert(true)" aria-label="Dismiss notification" class="toast-close-btn">×</button>
+    </div>
+  </div>
+
+  <!-- Decorative Mascot: attached dynamically to the top outline of #kpi-unbilled-card on wide desktop -->
+  <div class="ds-mascot" id="dash-mascot-slot" aria-hidden="true"><span class="ds-slot-label">Mascot slot</span><img id="dash-mascot-img" width="177" height="180" alt="" onerror="this.parentElement.classList.remove('has-img');this.remove()"></div>
+
+  <main id="main-scroll" class="flex-1 px-4 sm:px-5 lg:px-8 pt-6 sm:pt-8 pb-8 overflow-y-auto uc-scroll">
+
+    <!-- =====================================================================
+         VIEW 1: ADMINISTRATION DASHBOARD
+         ===================================================================== -->
+    <section id="view-dashboard" class="view-section active space-y-5" style="position:relative">
+      <h2 id="view-dashboard-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Operations Dashboard</h2>
+
+      <div class="ds-top-row">
+        <div class="card ds-quick">
+          <h3 class="card-h">Quick Operations Shortcuts</h3>
+          <div class="ds-quick-actions">
+            <button type="button" onclick="switchView('patients')" class="btn btn-s">Register MPI Patient</button>
+            <button type="button" onclick="switchView('inpatient')" class="btn btn-s">Admit Inpatient (IPD)</button>
+            <button type="button" onclick="switchView('clearances')" class="btn btn-s">Discharge Clearances</button>
+            <button type="button" onclick="switchView('pharmacy')" class="btn btn-s">Dispense Medicine</button>
+            <button type="button" onclick="switchView('triage')" class="btn btn-s">Book Outpatient (OPD)</button>
+            <button type="button" onclick="switchView('billing')" class="btn btn-s">Billing &amp; Discharge</button>
+          </div>
+        </div>
+        <div id="dash-live-clock-card" class="card ds-clock-card">
+          <div class="ds-clock-ic" aria-hidden="true"><svg class="ic" data-ic="kpiClock"></svg></div>
+          <div class="min-w-0">
+            <time id="dash-live-time" class="ds-clock-time font-data">--:--:-- --</time>
+            <p id="dash-live-date" class="ds-clock-date font-data">Loading date…</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="dash-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="card ds-kpi"><div class="ds-kpi-ic" aria-hidden="true"><svg class="ic" data-ic="kpiUsers"></svg></div>
+          <div class="min-w-0"><p class="ds-kpi-v font-data" id="metric-patients">0</p><p class="ds-kpi-l">Active Inpatients</p><p class="ds-kpi-s" id="metric-patients-sub">&nbsp;</p></div></div>
+        <div class="card ds-kpi"><div class="ds-kpi-ic" aria-hidden="true"><svg class="ic" data-ic="kpiBed"></svg></div>
+          <div class="min-w-0"><p class="ds-kpi-v font-data" id="metric-occupancy">0%</p><p class="ds-kpi-l">Ward Bed Occupancy</p><p class="ds-kpi-s" id="metric-occupancy-sub">&nbsp;</p></div></div>
+        <div class="card ds-kpi"><div class="ds-kpi-ic amber" aria-hidden="true"><svg class="ic" data-ic="kpiAlert"></svg></div>
+          <div class="min-w-0"><p class="ds-kpi-v amber font-data" id="metric-lowstock">0 Items</p><p class="ds-kpi-l">Low Stock Alert</p><p class="ds-kpi-s amber" id="metric-lowstock-sub">&nbsp;</p></div></div>
+        <div id="kpi-unbilled-card" class="card ds-kpi ds-kpi-anchor"><div class="ds-kpi-ic" aria-hidden="true"><svg class="ic" data-ic="kpiReceipt"></svg></div>
+          <div class="min-w-0"><p class="ds-kpi-v font-data" id="metric-unbilled">₱0.00</p><p class="ds-kpi-l">Unbilled Hospital Ledger</p><p class="ds-kpi-s" id="metric-unbilled-sub">&nbsp;</p></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 class="card-h">Patient Appointment Board</h3>
+          <button type="button" onclick="switchView('triage')" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">Open Outpatient Triage (OPD) →</button>
+        </div>
+        <div id="dash-board" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      </div>
+
+      <div id="dash-revenue-card" class="card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="card-h">Hospital Earnings &amp; Revenue Analytics</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Live settlement totals, promissory receivables &amp; service stream distribution</p>
+          </div>
+          <button type="button" onclick="switchView('billing')" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">Open Billing &amp; Discharge →</button>
+        </div>
+
+        <div class="rev-kpi-grid">
+          <div class="rev-kpi-tile rev-kpi-collected">
+            <p class="rev-kpi-lbl">Collected Earnings (Paid)</p>
+            <p id="rev-collected-total" class="rev-kpi-val font-data">₱0.00</p>
+            <p id="rev-collected-sub" class="rev-kpi-sub font-data">0 settled paid receipts</p>
+          </div>
+          <div class="rev-kpi-tile rev-kpi-pn">
+            <p class="rev-kpi-lbl">Promissory Receivables (Unpaid)</p>
+            <p id="rev-pn-total" class="rev-kpi-val font-data">₱0.00</p>
+            <p id="rev-pn-sub" class="rev-kpi-sub font-data">0 unpaid promissory accounts</p>
+          </div>
+          <div class="rev-kpi-tile">
+            <p class="rev-kpi-lbl">Pending Unbilled Ledger</p>
+            <p id="rev-pending-total" class="rev-kpi-val font-data">₱0.00</p>
+            <p id="rev-pending-sub" class="rev-kpi-sub font-data">0 active accounts</p>
+          </div>
+        </div>
+
+        <div class="rev-split-grid">
+          <div class="rev-stream-list">
+            <p class="text-xs font-bold uppercase tracking-wide text-slate-600">Revenue Breakdown by Service Stream</p>
+            <div>
+              <div class="rev-stream-head">
+                <label for="rev-prog-inpatient" class="rev-stream-name">Inpatient Wards (IPD)</label>
+                <span id="rev-stream-inpatient-meta" class="rev-stream-meta font-data">₱0.00 (0%)</span>
+              </div>
+              <progress id="rev-prog-inpatient" class="rev-progress" style="--rev-fill:#0C3B2B" max="100" value="0"></progress>
+            </div>
+            <div>
+              <div class="rev-stream-head">
+                <label for="rev-prog-outpatient" class="rev-stream-name">Outpatient Triage (OPD)</label>
+                <span id="rev-stream-outpatient-meta" class="rev-stream-meta font-data">₱0.00 (0%)</span>
+              </div>
+              <progress id="rev-prog-outpatient" class="rev-progress" style="--rev-fill:#176640" max="100" value="0"></progress>
+            </div>
+            <div>
+              <div class="rev-stream-head">
+                <label for="rev-prog-otc" class="rev-stream-name">Walk-In OTC Pharmacy</label>
+                <span id="rev-stream-otc-meta" class="rev-stream-meta font-data">₱0.00 (0%)</span>
+              </div>
+              <progress id="rev-prog-otc" class="rev-progress" style="--rev-fill:#1F7F4C" max="100" value="0"></progress>
+            </div>
+          </div>
+
+          <div class="rev-spark-box">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold text-slate-800">Gross Revenue Trajectory</p>
+                <p id="rev-gross-sub" class="text-[11px] text-slate-500">Settled + Active Ledgers</p>
+              </div>
+              <span id="rev-gross-total" class="chip chip-green font-data">₱0.00</span>
+            </div>
+            <div id="dash-revenue-sparkline" aria-hidden="true"></div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 font-data">
+              <span id="rev-spark-start">Start</span>
+              <span id="rev-spark-end">Current Ledger Pool</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="card lg:col-span-2 occ-chart-wrap">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 id="dash-occupancy-heading" class="card-h">Ward &amp; Isolation Occupancy (25 Beds)</h3>
+            <span class="ds-legend" aria-hidden="true"><i style="background:#0C3B2B"></i>Occupied <i style="background:#1F7F4C"></i>Available</span>
+          </div>
+          <figure>
+            <div id="dash-occupancy" aria-hidden="true" class="pt-6"></div>
+            <figcaption class="visually-hidden">Bar chart comparing occupied and available beds across the four hospital ward wings.</figcaption>
+          </figure>
+          <table id="dash-occupancy-table" class="visually-hidden">
+            <caption>Ward and Isolation Occupancy by Wing</caption>
+            <thead><tr><th scope="col">Wing</th><th scope="col">Occupied Beds</th><th scope="col">Total Beds</th><th scope="col">Occupancy</th></tr></thead>
+            <tbody id="dash-occupancy-table-body"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="card-h">Pharmacy Alerts (<span id="dash-alert-count">0</span>)</h3>
+            <button type="button" onclick="switchView('pharmacy')" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">View All →</button>
+          </div>
+          <div id="dash-alerts" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="dash-ops-grid">
+        <div class="card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="card-h">IPD Discharge Clearance Pipeline</h3>
+              <div id="dash-clearance-pills" class="dash-kpi-pill-row mt-1.5"></div>
+            </div>
+            <button type="button" onclick="switchView('clearances')" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">Open Clearances →</button>
+          </div>
+          <div id="dash-clearance-pipeline" class="dash-mini-list"></div>
+        </div>
+        <div class="card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="card-h">Recent Operational Audit Feed</h3>
+              <span id="dash-pending-resets-chip" class="chip chip-amber font-data">0 Reset Req</span>
+            </div>
+            <button type="button" onclick="switchView('audit')" class="uc-link-btn text-xs font-semibold text-brand-700 hover:underline py-1 px-1.5 rounded-lg">View Audit Logs →</button>
+          </div>
+          <div id="dash-audit-feed" class="dash-mini-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-h mb-4">Doctor Availability</h3>
+        <div id="dash-doctors" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 1B: MASTER PATIENT INDEX (MPI) REGISTRY
+         ===================================================================== -->
+    <section id="view-patients" class="view-section space-y-5">
+      <header class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <div>
+          <h2 id="view-patients-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Master Patient Index (MPI) &amp; PHIE Demographics</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Search-before-create patient registry with PhilHealth PIN, RA 9994 / RA 10754 statutory discount verification &amp; allergies</p>
+        </div>
+        <button type="button" onclick="openPatientModal()" class="btn btn-p"><svg class="ic" data-ic="userPlus" style="width:1rem;height:1rem"></svg>Register New Patient</button>
+      </header>
+      <div class="card space-y-4">
+        <search aria-label="Filter patient registry" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="uc-tablist uc-tablist-soft" focusgroup="tablist nomemory" role="tablist" aria-label="Filter patients">
+            <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setPatientFilter('all')" id="pt-tab-all" class="pill-tab pill-tab-active">All (0)</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setPatientFilter('sc_pwd')" id="pt-tab-sc_pwd" class="pill-tab">Senior / PWD</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setPatientFilter('philhealth')" id="pt-tab-philhealth" class="pill-tab">With PhilHealth</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setPatientFilter('inactive')" id="pt-tab-inactive" class="pill-tab">Deactivated</button>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <label for="patients-search" class="visually-hidden">Search patient by MRN, name, PhilHealth PIN, or mobile</label>
+            <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
+            <input type="search" id="patients-search" oninput="renderPatients()" placeholder="Search MRN, Name, PIN, Mobile..." class="field field-sm !pl-9 !rounded-full">
+          </div>
+        </search>
+        <div tabindex="0" role="region" aria-labelledby="patients-table-caption" class="table-wrapper uc-scroll">
+          <table class="uc-table uc-table-responsive patients-table">
+            <caption id="patients-table-caption" class="visually-hidden">Master Patient Index Records</caption>
+            <thead>
+              <tr>
+                <th scope="col">Patient &amp; MRN</th>
+                <th scope="col">Demographics &amp; Contact</th>
+                <th scope="col">PhilHealth / Statutory Tag</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="patients-table-body"></tbody>
+          </table>
+        </div>
+        <p id="patients-result-count" class="text-xs text-slate-500 font-data" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 2: MULTI-BED WARD ALLOCATION & ISOLATION CONTROL
+         ===================================================================== -->
+    <section id="view-inpatient" class="view-section space-y-5">
+      <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+          <h2 id="view-inpatient-heading" tabindex="-1" class="wi-title">Inpatient Wards (IPD) — Isolation &amp; Bed Control</h2>
+        </div>
+        <div class="uc-tablist self-start" focusgroup="tablist nomemory" role="tablist" aria-label="Filter wards by isolation status">
+          <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setRoomFilter('all')" id="room-tab-all" class="pill-tab pill-tab-active">All (10 Rooms)</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setRoomFilter('Contagious')" id="room-tab-Contagious" class="pill-tab">Contagious / Isolation</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setRoomFilter('Non-Contagious')" id="room-tab-Non-Contagious" class="pill-tab">Non-Contagious Wards</button>
+        </div>
+      </header>
+
+      <div class="wi-card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="card-h">Multi-Bed Ward Grid Map</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="chip wi-legend-red">Contagious Isolation Wing</span>
+            <span class="chip wi-legend-green">Non-Contagious General Wing</span>
+          </div>
+        </div>
+        <div id="bed-grid"></div>
+      </div>
+
+      <div class="wi-card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="admit-form-heading" class="card-h">Admit New Inpatient</h3>
+          <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
+        </div>
+        <form id="admit-form" novalidate onsubmit="handleAdmitPatient(event)" aria-labelledby="admit-form-heading" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="form-group">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="admit-patient-select" class="lbl !mb-0">Registered MPI Patient <span class="req-star" aria-hidden="true">*</span></label>
+                <button type="button" onclick="openPatientModal()" class="uc-link-btn text-[11px] font-bold text-brand-700 hover:underline">+ Register MPI</button>
+              </div>
+              <select id="admit-patient-select" name="patient_id" required onchange="syncSelectedAdmitPatientPreview()" data-placeholder="Search patient name or MRN..." data-error="admit-patient-error" class="field"></select>
+              <span id="admit-patient-preview" class="field-hint mt-1">Select a registered patient from MPI or click + Register MPI.</span>
+              <div id="admit-patient-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a registered patient from MPI.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="admit-contagious" class="lbl">Transmission / Contagious Status <span class="req-star" aria-hidden="true">*</span></label>
+              <select id="admit-contagious" name="contagious_status" onchange="syncAdmissionIllnessOptions()" required data-error="admit-contagious-error" class="field">
+                <option value="Non-Contagious">Non-Contagious (General / Specialized Wing)</option>
+                <option value="Contagious">Contagious (Strict Isolation Wing Required)</option>
+              </select>
+              <div id="admit-contagious-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a transmission status.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="admit-illness" class="lbl">Illness / Disease Classification <span class="req-star" aria-hidden="true">*</span></label>
+              <select id="admit-illness" name="illness_category" onchange="updateAdmitBedDropdown(true)" required data-error="admit-illness-error" class="field"></select>
+              <div id="admit-illness-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an illness classification.</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2 form-group">
+              <label for="admit-bed-select" class="lbl">Compatible Available Bed (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
+              <select id="admit-bed-select" name="bed_id" required data-placeholder="Search room, bed, or wing..." data-error="admit-bed-error" class="field"></select>
+              <div id="admit-bed-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an available compatible bed in the required wing.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="admit-doctor-select" class="lbl">Attending Specialist (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
+              <select id="admit-doctor-select" name="attending_doctor" required data-placeholder="Search attending physician..." data-error="admit-doctor-error" class="field">
+                <option value="Dr. Emily Santos">Dr. Emily Santos (Cardiology)</option>
+                <option value="Dr. Marcus Cruz">Dr. Marcus Cruz (General Surgery)</option>
+                <option value="Dr. Sofia Reyes">Dr. Sofia Reyes (Pediatrics)</option>
+                <option value="Dr. Antonio Luna">Dr. Antonio Luna (Internal Medicine)</option>
+              </select>
+              <div id="admit-doctor-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an attending specialist.</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="form-group">
+              <label for="admit-complaint" class="lbl">Chief Complaint / Reason <span class="req-star" aria-hidden="true">*</span></label>
+              <input type="text" id="admit-complaint" required minlength="3" placeholder="e.g. Persistent fever & cough x3 days" data-error="admit-complaint-error" class="field">
+              <div id="admit-complaint-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter the chief complaint.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="admit-icd10" class="lbl">Admitting ICD-10 Code</label>
+              <input type="text" id="admit-icd10" placeholder="e.g. J18.1 • Pneumonia" class="field font-data">
+            </div>
+            <div class="form-group">
+              <label for="admit-remarks" class="lbl">Admission Remarks / Notes</label>
+              <input type="text" id="admit-remarks" placeholder="e.g. Isolation precaution / companion note" class="field">
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn wi-submit">Admit Patient</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 2B: MULTI-DEPARTMENT DISCHARGE CLEARANCES
+         ===================================================================== -->
+    <section id="view-clearances" class="view-section space-y-5">
+      <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+          <h2 id="view-clearances-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Inpatient Multi-Department Discharge Clearances</h2>
+          <p class="text-xs text-slate-500 mt-0.5">DOH iHOMIS+ Clearance Checklist: 1. Attending Physician (ICD-10 &amp; PRC Sign-Off) → 2. Pharmacy Clearance → 3. Billing SOA &amp; Gate Pass</p>
+        </div>
+        <div class="uc-tablist self-start" focusgroup="tablist nomemory" role="tablist" aria-label="Filter discharge clearances">
+          <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setClearanceFilter('all')" id="clr-tab-all" class="pill-tab pill-tab-active">All IPD (0)</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setClearanceFilter('clinical')" id="clr-tab-clinical" class="pill-tab">Needs Clinical</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setClearanceFilter('pharmacy')" id="clr-tab-pharmacy" class="pill-tab">Needs Pharmacy</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setClearanceFilter('ready')" id="clr-tab-ready" class="pill-tab">Ready for Billing</button>
+        </div>
+      </header>
+      <div class="card space-y-4">
+        <div tabindex="0" role="region" aria-labelledby="clearances-table-caption" class="table-wrapper uc-scroll">
+          <table class="uc-table uc-table-responsive clearances-table">
+            <caption id="clearances-table-caption" class="visually-hidden">Inpatient Multi-Department Discharge Clearances</caption>
+            <thead>
+              <tr>
+                <th scope="col">Patient &amp; MRN</th>
+                <th scope="col">Bed &amp; Attending MD</th>
+                <th scope="col">1. Clinical Clearance</th>
+                <th scope="col">2. Pharmacy Clearance</th>
+                <th scope="col">3. Billing Gate</th>
+                <th scope="col" class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="clearances-table-body"></tbody>
+          </table>
+        </div>
+        <p id="clearances-result-count" class="text-xs text-slate-500 font-data" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 3: CENTRAL PHARMACY SUPPLY CHAIN
+         ===================================================================== -->
+    <section id="view-pharmacy" class="view-section space-y-5">
+      <header class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <div>
+          <h2 id="view-pharmacy-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Central Pharmacy Supply Chain (Multi-Lot FEFO)</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="uc-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Pharmacy sub-views">
+            <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setPharmacySubView('catalog')" id="pharm-sub-catalog" class="pill-tab pill-tab-active">Inventory Catalog</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setPharmacySubView('movements')" id="pharm-sub-movements" class="pill-tab">Stock Movements</button>
+          </div>
+          <button type="button" onclick="triggerImportSheet()" class="btn btn-s"><svg class="ic" data-ic="upload" style="width:1rem;height:1rem"></svg>Import Sheet (.csv)</button>
+          <button type="button" id="open-add-drug-btn" onclick="openAddDrugModal()" class="btn btn-p"><svg class="ic" data-ic="plus" style="width:1rem;height:1rem"></svg>Add Drug / Batch</button>
+          <input type="file" id="import-sheet-input" tabindex="-1" aria-hidden="true" accept=".csv,text/csv" class="hidden" onchange="handleSheetImport(event)">
+        </div>
+      </header>
+      <div class="pharm-layout-grid">
+        <div class="card flex flex-col min-w-0">
+          <div id="pharm-panel-catalog">
+            <search aria-label="Filter pharmacy inventory" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div class="uc-tablist uc-tablist-soft" focusgroup="tablist nomemory" role="tablist" aria-label="Filter medication inventory">
+                <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setPharmacyFilter('all')" id="filter-tab-all" class="pill-tab pill-tab-active">All Lots</button>
+                <button type="button" role="tab" aria-selected="false" onclick="setPharmacyFilter('low')" id="filter-tab-low" class="pill-tab">Low Stock</button>
+                <button type="button" role="tab" aria-selected="false" onclick="setPharmacyFilter('expiry')" id="filter-tab-expiry" class="pill-tab">Near Expiry (&lt;60 Days)</button>
+              </div>
+              <div class="relative w-full sm:w-64">
+                <label for="pharmacy-search" class="visually-hidden">Search medications by ID, batch, drug name, or dosage form</label>
+                <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
+                <input type="search" id="pharmacy-search" name="pharmacy_search" oninput="renderPharmacy()" placeholder="Search ID, Batch, Drug, Form..." autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" class="field field-sm !pl-9 !rounded-full">
+              </div>
+            </search>
+            <div class="csv-guide-bar">
+              <span class="text-[11px] text-slate-600">CSV Columns: <code class="csv-guide-code">id, batch, name, form, price, stock, expiry</code></span>
+              <button type="button" onclick="downloadSamplePharmacyCsv()" class="csv-sample-btn">
+                <svg class="ic" data-ic="download" style="width:13px;height:13px"></svg>
+                <span>Download Sample CSV</span>
+              </button>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="pharmacy-table-caption" class="table-wrapper uc-scroll">
+              <table class="uc-table uc-table-responsive pharm-table">
+                <caption id="pharmacy-table-caption" class="visually-hidden">Central Pharmacy Essential Drug Inventory</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Medication</th>
+                    <th scope="col">ID / Batch</th>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Expiry</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="pharmacy-table-body"></tbody>
+              </table>
+            </div>
+            <p id="pharmacy-result-count" class="text-xs text-slate-500 mt-2.5 font-data" aria-live="polite"></p>
+          </div>
+          <div id="pharm-panel-movements" class="hidden space-y-3">
+            <h3 class="card-h">Pharmacy Lot Stock Movement Ledger (FEFO Traceability)</h3>
+            <div tabindex="0" role="region" aria-labelledby="movements-table-caption" class="table-wrapper uc-scroll">
+              <table class="uc-table uc-table-responsive movements-table">
+                <caption id="movements-table-caption" class="visually-hidden">Pharmacy Stock Movements</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Timestamp</th>
+                    <th scope="col">Drug ID &amp; Batch</th>
+                    <th scope="col">Movement</th>
+                    <th scope="col">Before → After (Delta)</th>
+                    <th scope="col">Pharmacist &amp; Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="movements-table-body"></tbody>
+              </table>
+            </div>
+            <p id="movements-result-count" class="text-xs text-slate-500 font-data" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="card flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <h3 id="dispenser-form-heading" class="card-h">Multi-Item Prescription Dispenser</h3>
+            <div class="form-group">
+              <label for="dispense-patient" class="lbl">Recipient (Inpatient, Outpatient, or Walk-In)</label>
+              <select id="dispense-patient" name="dispense_patient" onchange="toggleWalkinNameField()" class="field field-sm"></select>
+            </div>
+            <div id="walkin-name-wrap" class="form-group">
+              <label for="dispense-walkin-name" class="lbl">Walk-In Buyer Label / Name (Optional)</label>
+              <input type="text" id="dispense-walkin-name" name="walkin_name" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="e.g. Walk-In Buyer (Cashier Ticket)" class="field field-sm">
+            </div>
+            <form id="dispense-stage-form" novalidate onsubmit="handleStageMedication(event)" aria-labelledby="stage-med-heading" class="p-3 bg-brand-50 rounded-2xl border border-brand-100 space-y-2.5">
+              <p id="stage-med-heading" class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Stage Medication (FEFO Lot Picker)</p>
+              <div class="form-group">
+                <label for="dispense-item" class="lbl">Medication &amp; Batch (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
+                <select id="dispense-item" name="dispense_item" required onchange="syncDispenseQtyConstraints()" data-placeholder="Search Drug ID, Batch, or Generic..." data-error="dispense-item-error" class="field field-sm"></select>
+                <div id="dispense-item-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an available, non-expired medication lot.</span></div>
+              </div>
+              <div class="form-group">
+                <label for="dispense-qty" class="lbl">Quantity <span class="req-star" aria-hidden="true">*</span></label>
+                <span id="dispense-qty-hint" class="field-hint">Enter units to stage.</span>
+                <div class="flex flex-wrap sm:flex-nowrap gap-2">
+                  <input type="number" id="dispense-qty" name="dispense_qty" required min="1" step="1" value="1" inputmode="numeric" enterkeyhint="done" aria-describedby="dispense-qty-hint" data-error="dispense-qty-error" class="field field-sm sm:!w-24">
+                  <button type="submit" class="btn btn-p flex-1 !py-2 !text-xs">+ Add to Basket</button>
+                </div>
+                <div id="dispense-qty-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a valid whole quantity within available lot stock.</span></div>
+              </div>
+            </form>
+            <div>
+              <p id="basket-table-caption" class="text-xs font-semibold text-slate-700 mb-1.5">Prescription Items Basket:</p>
+              <div tabindex="0" role="region" aria-labelledby="basket-table-caption" class="max-h-[175px] overflow-y-auto overflow-x-auto border border-brand-100 rounded-xl uc-scroll">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-brand-50 text-slate-600 sticky top-0">
+                    <tr><th scope="col" class="p-2">Drug / ID / Batch</th><th scope="col" class="p-2">Qty</th><th scope="col" class="p-2">Subtotal</th><th scope="col" class="p-2 text-right"><span class="visually-hidden">Remove</span></th></tr>
+                  </thead>
+                  <tbody id="basket-table-body"></tbody>
+                </table>
+              </div>
+              <div id="basket-empty-error" class="error-msg mt-2"><span class="error-icon" role="img" aria-label="Error">!</span><span>Add at least one medication to the basket before finalizing.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="dispense-remarks" class="lbl">Dispensing Remarks / Rx Reference</label>
+              <input type="text" id="dispense-remarks" maxlength="140" placeholder="e.g. Rx #2026-884 • Verified by RPh" class="field field-sm">
+            </div>
+          </div>
+          <div class="border-t border-brand-100 pt-3">
+            <div class="flex justify-between items-center mb-3"><span class="text-xs font-bold text-slate-700">Total Prescription:</span><span class="text-lg font-extrabold text-brand-700 font-data" id="basket-total">₱0.00</span></div>
+            <button type="button" id="btn-finalize-dispense" onclick="finalizePrescriptionDispense()" class="btn btn-p w-full !py-2.5">Confirm &amp; Send to Billing</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 4: OUTPATIENT TRIAGE & CONSULTATIONS
+         ===================================================================== -->
+    <section id="view-triage" class="view-section space-y-5">
+      <header>
+        <h2 id="view-triage-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Outpatient Triage (OPD) &amp; Consultations</h2>
+      </header>
+      <div class="triage-grid">
+        <div class="card triage-book-card uc-scroll">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 id="book-consult-heading" class="card-h">Book Consultation</h3>
+            <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
+          </div>
+          <form id="appointment-form" novalidate onsubmit="handleBookAppointment(event)" aria-labelledby="book-consult-heading" class="space-y-3.5">
+            <div class="form-group">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="app-patient-select" class="lbl !mb-0">Registered MPI Patient <span class="req-star" aria-hidden="true">*</span></label>
+                <button type="button" onclick="openPatientModal()" class="uc-link-btn text-[11px] font-bold text-brand-700 hover:underline">+ Register MPI</button>
+              </div>
+              <select id="app-patient-select" name="outpatient_patient_id" required onchange="syncSelectedOpdPatientPreview()" data-placeholder="Search patient name or MRN..." data-error="app-patient-error" class="field"></select>
+              <span id="app-patient-preview" class="field-hint mt-1">Select a registered MPI patient or register a new walk-in.</span>
+              <div id="app-patient-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a registered outpatient from MPI.</span></div>
+            </div>
+            <div class="form-group">
+              <label for="app-doctor" class="lbl">Doctor &amp; Specialty (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
+              <select id="app-doctor" name="doctor" required onchange="syncTriageSlotHints()" data-placeholder="Search doctor or specialty..." data-error="app-doctor-error" class="field">
+                <option value="Dr. Emily Santos">Dr. Emily Santos (Cardiology) - ₱1,800.00</option>
+                <option value="Dr. Marcus Cruz">Dr. Marcus Cruz (General Surgery) - ₱1,500.00</option>
+                <option value="Dr. Sofia Reyes">Dr. Sofia Reyes (Pediatrics) - ₱1,000.00</option>
+                <option value="Dr. Antonio Luna">Dr. Antonio Luna (Internal Medicine) - ₱1,200.00</option>
+              </select>
+              <div id="app-doctor-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a doctor for the consultation.</span></div>
+            </div>
+            <div class="uc-2col-grid">
+              <div class="form-group">
+                <label for="app-date" class="lbl">Consultation Date <span class="req-star" aria-hidden="true">*</span></label>
+                <input type="date" id="app-date" name="app_date" required onchange="syncTriageSlotHints()" class="field font-data">
+              </div>
+              <div class="form-group">
+                <label for="app-timeslot" class="lbl">Time Slot <span class="req-star" aria-hidden="true">*</span></label>
+                <select id="app-timeslot" name="timeslot" required data-error="app-timeslot-error" class="field">
+                  <option value="09:00 AM">09:00 AM</option><option value="10:00 AM">10:00 AM</option><option value="11:00 AM">11:00 AM</option>
+                  <option value="01:00 PM">01:00 PM</option><option value="02:00 PM">02:00 PM</option><option value="03:00 PM">03:00 PM</option><option value="04:00 PM">04:00 PM</option>
+                </select>
+                <div id="app-timeslot-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Choose an available time slot with fewer than 3 patients queued.</span></div>
+              </div>
+            </div>
+            <div class="uc-2col-grid">
+              <div class="form-group">
+                <label for="app-priority" class="lbl">Triage Priority</label>
+                <select id="app-priority" onchange="syncOpdUrgentBanner()" class="field">
+                  <option value="Routine">Routine</option>
+                  <option value="Priority / Senior-PWD">Priority / Senior-PWD</option>
+                  <option value="Urgent">Urgent</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="app-complaint" class="lbl">Chief Complaint <span class="req-star" aria-hidden="true">*</span></label>
+                <input type="text" id="app-complaint" required minlength="3" placeholder="e.g. Chest tightness / follow-up" data-error="app-complaint-error" class="field">
+                <div id="app-complaint-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter the chief complaint.</span></div>
+              </div>
+            </div>
+            <div id="opd-urgent-er-banner" role="alert" class="opd-urgent-banner hidden">
+              <b>RA 10932 Scope Handoff Notice:</b> Life-threatening or acute unstable Urgent presentations must be routed immediately to the <b>Emergency Room (ER) Trauma Bay</b> for stabilization prior to OPD queuing.
+            </div>
+            <div class="uc-2col-grid">
+              <div class="form-group">
+                <label for="app-vitals-bp" class="lbl">Baseline BP (Optional)</label>
+                <input type="text" id="app-vitals-bp" placeholder="e.g. 120/80" class="field font-data">
+              </div>
+              <div class="form-group">
+                <label for="app-vitals-temp" class="lbl">Temp (°C)</label>
+                <input type="text" id="app-vitals-temp" placeholder="e.g. 36.7°C" class="field font-data">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-p w-full !py-3">Book Consultation</button>
+          </form>
+        </div>
+        <div class="card triage-queue-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
+            <h3 id="booked-consult-heading" class="card-h">Consultation Queue Log</h3>
+            <span id="triage-queue-count" class="chip chip-green font-data">0 Queued</span>
+          </div>
+          <div class="uc-tablist uc-tablist-soft mb-3 shrink-0" focusgroup="tablist nomemory" role="tablist" aria-label="Filter consultation queue">
+            <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setTriageQueueFilter('Active')" id="triage-tab-Active" class="pill-tab pill-tab-active">Active Queue</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setTriageQueueFilter('History')" id="triage-tab-History" class="pill-tab">Cancelled / Settled</button>
+          </div>
+          <div id="appointments-list" tabindex="0" role="region" aria-labelledby="booked-consult-heading" class="triage-queue-scroll uc-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 5: UNIFIED BILLING & DISCHARGE WORKSTATION
+         ===================================================================== -->
+    <section id="view-billing" class="view-section space-y-5">
+      <header class="billing-header">
+        <div class="min-w-0">
+          <h2 id="view-billing-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Unified Billing &amp; Discharge Workstation</h2>
+        </div>
+        <div class="uc-tablist self-start" focusgroup="tablist nomemory" role="tablist" aria-label="Filter billing queues and settlement history">
+          <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setBillingFilter('all')" id="bill-tab-all" class="pill-tab pill-tab-active">All Active Bills</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setBillingFilter('Inpatient')" id="bill-tab-Inpatient" class="pill-tab">Inpatients (IPD)</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setBillingFilter('OutpatientOTC')" id="bill-tab-OutpatientOTC" class="pill-tab">Outpatients &amp; OTC</button>
+          <button type="button" role="tab" aria-selected="false" onclick="setBillingFilter('Promissory')" id="bill-tab-Promissory" class="pill-tab">Promissory Notes (Unpaid)<span id="bill-pn-count" class="bill-tab-count font-data">0</span></button>
+          <button type="button" role="tab" aria-selected="false" onclick="setBillingFilter('History')" id="bill-tab-History" class="pill-tab">Settlement History</button>
+        </div>
+      </header>
+
+      <div id="billing-workstation-panel" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="card self-start space-y-4">
+          <div class="form-group">
+            <h3 class="card-h mb-2">Select Account to Settle</h3>
+            <label for="billing-patient-select" class="lbl">Account (Searchable)</label>
+            <select id="billing-patient-select" name="billing_ledger_id" onchange="loadPatientBillDetails()" data-placeholder="Search patient, MRN, or room..." class="field"></select>
+          </div>
+          <div id="billing-account-meta" class="p-3 rounded-2xl bg-brand-50 border border-brand-100 space-y-1.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-slate-500">Account Type:</span>
+              <span id="bill-meta-type" class="chip chip-green">—</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-slate-500">Assignment / Origin:</span>
+              <span id="bill-meta-origin" class="font-semibold text-slate-800">—</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-slate-500">Clinical / Reference Note:</span>
+              <span id="bill-meta-clinical" class="font-semibold text-slate-700">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="md:col-span-2 card">
+          <h3 class="card-h mb-4">Philippine 3-Part SOA &amp; Statutory Deduction Workstation</h3>
+          <div id="billing-summary-card" class="space-y-4">
+            <div id="bill-clearance-gate" class="clr-gate-banner hidden"></div>
+            <div class="border-b border-slate-100 pb-4 space-y-2">
+              <div class="form-group">
+                <div class="flex justify-between items-center gap-3 text-sm"><span class="text-slate-500 flex flex-wrap items-center gap-2"><span id="bill-room-label">Room Daily Rate Charges:</span><span id="bill-days-control" class="hidden inline-flex items-center gap-1.5"><label for="bill-stay-days" class="visually-hidden">Stay duration in days</label><input type="number" id="bill-stay-days" name="stay_days" min="1" max="365" step="1" value="1" inputmode="numeric" oninput="handleStayDaysChange()" data-error="bill-stay-days-error" class="field field-sm font-data stay-days-input" aria-label="Inpatient stay duration in days"><span class="text-xs font-semibold text-slate-500">day(s)</span></span></span><span class="font-semibold text-slate-800 font-data shrink-0" id="bill-room-cost">₱0.00</span></div>
+                <div id="bill-stay-days-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a stay duration between 1 and 365 days.</span></div>
+              </div>
+              <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500" id="bill-doctor-label">Doctor Professional Consultation Fee:</span><span class="font-semibold text-slate-800 font-data shrink-0" id="bill-doctor-cost">₱0.00</span></div>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-700 mb-2">Itemized Pharmacy Charges (with Unique Drug ID &amp; Batch):</p>
+              <div class="max-h-[130px] overflow-y-auto border border-brand-100 rounded-xl p-2.5 bg-brand-50 uc-scroll"><div id="bill-pharmacy-itemized" class="space-y-1 text-xs text-slate-700"></div></div>
+              <div class="flex justify-between text-xs font-bold text-slate-700 mt-2"><span>Subtotal Pharmacy:</span><span class="font-data" id="bill-pharmacy-cost">₱0.00</span></div>
+            </div>
+
+            <div class="billing-adj-grid">
+              <div class="form-group">
+                <label for="bill-discount-type" class="lbl">Statutory Discount (RA 9994 / RA 10754)</label>
+                <select id="bill-discount-type" onchange="recalculateTotalBill()" class="field field-sm">
+                  <option value="None">None (Regular Rate)</option>
+                  <option value="Senior Citizen">Senior Citizen (12% VAT Exempt + 20%)</option>
+                  <option value="PWD">PWD (12% VAT Exempt + 20%)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="bill-phic-case" class="lbl">PhilHealth 2025 Case Rate (Circular 2024-0037)</label>
+                <select id="bill-phic-case" onchange="handlePhilHealthCaseSelect()" class="field field-sm"></select>
+              </div>
+            </div>
+
+            <div class="uc-3col-grid">
+              <div class="form-group">
+                <label for="bill-phic-amount" class="lbl">PhilHealth Benefit (₱)</label>
+                <input type="number" id="bill-phic-amount" value="0" min="0" step="0.01" inputmode="decimal" oninput="recalculateTotalBill()" class="field field-sm font-data">
+              </div>
+              <div class="form-group">
+                <label for="bill-hmo-deduction" class="lbl">HMO / LGU Aid (₱)</label>
+                <input type="number" id="bill-hmo-deduction" value="0" min="0" step="0.01" inputmode="decimal" oninput="recalculateTotalBill()" class="field field-sm font-data">
+              </div>
+              <div class="form-group">
+                <label for="bill-surcharge" class="lbl">Ancillary / Surcharge (₱)</label>
+                <input type="number" id="bill-surcharge" name="bill_surcharge" value="0" min="0" step="0.01" inputmode="decimal" oninput="recalculateTotalBill()" data-error="bill-surcharge-error" class="field field-sm font-data">
+                <div id="bill-surcharge-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter 0 or greater.</span></div>
+              </div>
+            </div>
+
+            <div class="uc-2col-grid">
+              <div class="form-group">
+                <label for="bill-discount" class="lbl">Manual Hospital Adjustment (₱)</label>
+                <input type="number" id="bill-discount" name="bill_discount" value="0" min="0" step="0.01" inputmode="decimal" oninput="recalculateTotalBill()" data-error="bill-discount-error" class="field field-sm font-data">
+                <div id="bill-discount-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter 0 or greater.</span></div>
+              </div>
+              <div class="form-group">
+                <label for="bill-remarks" class="lbl">Cashier Remarks / Sign-Off Note</label>
+                <input type="text" id="bill-remarks" maxlength="160" placeholder="e.g. Verified Senior ID &amp; PhilHealth CSF" class="field field-sm">
+              </div>
+            </div>
+
+            <div class="soa-calc-box font-data" aria-live="polite">
+              <p class="text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-0.5">PhilHealth Advisory 2023-0036 Sequential Deduction</p>
+              <p id="calc-vat-basis-note" class="soa-vat-note">Select an active account to preview VAT segmentation.</p>
+              <div class="soa-calc-row"><span class="soa-calc-k">1. Gross Charges (Room / MD / Meds):</span><span id="calc-gross" class="soa-calc-v">₱0.00</span></div>
+              <div class="soa-calc-row"><span class="soa-calc-k">2. Less: 12% VAT Exemption:</span><span id="calc-vat-exempt" class="soa-calc-v deduct">- ₱0.00</span></div>
+              <div class="soa-calc-row"><span class="soa-calc-k">3. Less: 20% Statutory Discount:</span><span id="calc-statutory-disc" class="soa-calc-v deduct">- ₱0.00</span></div>
+              <div class="soa-calc-row"><span class="soa-calc-k">4. Less: PhilHealth Case Rate:</span><span id="calc-phic-deduct" class="soa-calc-v deduct">- ₱0.00</span></div>
+              <div class="soa-calc-row"><span class="soa-calc-k">5. Less: HMO / Other Adjustments:</span><span id="calc-other-deduct" class="soa-calc-v deduct">- ₱0.00</span></div>
+              <div class="soa-calc-row"><span class="soa-calc-k">6. Plus: Non-Discountable Surcharges:</span><span id="calc-surcharge" class="soa-calc-v">+ ₱0.00</span></div>
+            </div>
+
+            <div class="bg-brand-800 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-2">
+              <span id="bill-final-label" class="text-sm font-semibold text-brand-100">Net Patient Balance Due:</span>
+              <span class="text-2xl font-extrabold text-white font-data" id="bill-final-total">₱0.00</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+              <button type="button" onclick="processDischarge('Paid')" id="btn-settle-paid" class="btn btn-p flex-1 !py-3">Settle Service Invoice &amp; Discharge</button>
+              <button type="button" onclick="processDischarge('Promissory Note')" id="btn-settle-pn" class="btn btn-a flex-1 !py-3">Discharge via Promissory Note</button>
+              <button type="button" onclick="viewSelectedPromissoryReceipt()" id="btn-view-pn-receipt" class="btn btn-s hidden !py-3">View / Print SOA</button>
+            </div>
+            <div id="bill-pn-policy-box" class="ra9439-note-box hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin-Gated Settlement History Panel -->
+      <div id="billing-history-panel" class="hidden space-y-4">
+        <div id="history-lock-card" class="hist-lock-card">
+          <div class="hist-lock-ic" aria-hidden="true">
+            <svg class="ic" data-ic="lockFilled"></svg>
+          </div>
+          <div class="space-y-1 max-w-md">
+            <h3 class="card-h">Admin Authorization Required</h3>
+            <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">Settlement History contains audited official receipts and promissory balances. Authenticate with Hospital Administrator credentials to view and manage historical records for this session.</p>
+          </div>
+          <button type="button" id="open-admin-unlock-btn" command="show-modal" commandfor="admin-unlock-modal" class="btn btn-p !px-5 !py-2.5">
+            <svg class="ic" data-ic="shield" style="width:16px;height:16px"></svg>
+            <span>Unlock with Admin Credentials</span>
+          </button>
+        </div>
+
+        <div id="history-unlocked-panel" class="card hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="card-h">Billing &amp; Settlement History</h3>
+              <span id="history-auth-badge" class="chip chip-green">Admin Access</span>
+              <button type="button" id="history-relock-btn" onclick="lockSettlementHistory()" class="hidden uc-link-btn text-xs font-semibold text-slate-500 hover:underline py-1 px-1.5 rounded-lg">Lock Session</button>
+            </div>
+            <div class="uc-tablist uc-tablist-soft self-start" focusgroup="tablist nomemory" role="tablist" aria-label="Filter settlement history records">
+              <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setHistoryFilter('all')" id="hist-tab-all" class="pill-tab pill-tab-active">All Records</button>
+              <button type="button" role="tab" aria-selected="false" onclick="setHistoryFilter('Paid')" id="hist-tab-Paid" class="pill-tab">Paid</button>
+              <button type="button" role="tab" aria-selected="false" onclick="setHistoryFilter('Promissory Note')" id="hist-tab-Promissory" class="pill-tab">Promissory Note (Unpaid)</button>
+            </div>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="history-table-caption" class="table-wrapper uc-scroll">
+            <table class="uc-table uc-table-responsive history-table">
+              <caption id="history-table-caption" class="visually-hidden">Hospital Billing and Settlement History Records</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Invoice / Ref No.</th>
+                  <th scope="col">Patient / Account &amp; Type</th>
+                  <th scope="col">Final Amount</th>
+                  <th scope="col">Payment Status</th>
+                  <th scope="col">Date &amp; Cashier Sign-Off</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="settlement-history-body"></tbody>
+            </table>
+          </div>
+          <p id="history-result-count" class="text-xs text-slate-500 font-data" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 6: IMMUTABLE AUDIT LOGS & SECURITY RECOVERY QUEUE
+         ===================================================================== -->
+    <section id="view-audit" class="view-section space-y-5">
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 id="view-audit-heading" tabindex="-1" class="text-xl font-extrabold text-slate-900">Immutable Audit Logs &amp; Security Governance</h2>
+          <p class="text-xs text-slate-500 mt-0.5">RA 10173 &amp; NPC Circular No. 2023-06 manipulation tracking across Pharmacy, Appointments, Admissions, Clearances &amp; Billing</p>
+        </div>
+        <span id="audit-scope-badge" class="chip chip-green self-start">Full Hospital Audit Access</span>
+      </header>
+
+      <div id="audit-reset-queue-card" class="card hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="card-h">Admin-Verified Password Reset Queue</h3>
+            <p class="text-xs text-slate-500">Approve or reject terminal recovery requests after verifying staff identity</p>
+          </div>
+          <span id="audit-reset-pending-count" class="chip chip-amber font-data">0 Pending</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="reset-req-caption" class="table-wrapper uc-scroll">
+          <table class="uc-table uc-table-responsive reset-req-table">
+            <caption id="reset-req-caption" class="visually-hidden">Pending Staff Password Reset Requests</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ticket / Staff ID</th>
+                <th scope="col">Role Requested</th>
+                <th scope="col">Requested At</th>
+                <th scope="col">Status &amp; Note</th>
+                <th scope="col" class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reset-req-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card space-y-4">
+        <search aria-label="Filter audit logs" class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="uc-tablist uc-tablist-soft" focusgroup="tablist nomemory" role="tablist" aria-label="Filter audit logs by module">
+            <button type="button" role="tab" aria-selected="true" focusgroupstart onclick="setAuditFilter('all')" id="audit-tab-all" class="pill-tab pill-tab-active">All Activity</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setAuditFilter('Pharmacy')" id="audit-tab-Pharmacy" class="pill-tab">Pharmacy</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setAuditFilter('Triage')" id="audit-tab-Triage" class="pill-tab">OPD Triage</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setAuditFilter('Clearances')" id="audit-tab-Clearances" class="pill-tab">Clearances</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setAuditFilter('Billing')" id="audit-tab-Billing" class="pill-tab">Billing</button>
+            <button type="button" role="tab" aria-selected="false" onclick="setAuditFilter('Security')" id="audit-tab-Security" class="pill-tab">Security</button>
+          </div>
+          <div class="relative w-full lg:w-64">
+            <label for="audit-search" class="visually-hidden">Search audit logs</label>
+            <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
+            <input type="search" id="audit-search" oninput="renderAuditView()" placeholder="Search user, action, remarks..." class="field field-sm !pl-9 !rounded-full">
+          </div>
+        </search>
+        <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper uc-scroll">
+          <table class="uc-table uc-table-responsive audit-table">
+            <caption id="audit-table-caption" class="visually-hidden">Hospital System Audit Logs</caption>
+            <thead>
+              <tr>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Staff &amp; Role</th>
+                <th scope="col">Module / Action</th>
+                <th scope="col">Summary &amp; Remarks</th>
+                <th scope="col">Electronic Sign-Off</th>
+              </tr>
+            </thead>
+            <tbody id="audit-table-body"></tbody>
+          </table>
+        </div>
+        <p id="audit-result-count" class="text-xs text-slate-500 font-data" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- === NATIVE MODAL DIALOG: ADD / EDIT MEDICATION === -->
+<dialog id="add-drug-modal" class="uc-dialog" aria-labelledby="add-drug-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h2 id="add-drug-title" class="card-h">Add New Drug Stock Item</h2>
+      <button type="button" id="add-drug-close-btn" command="close" commandfor="add-drug-modal" aria-label="Close Add New Drug dialog" class="receipt-close">×</button>
+    </div>
+    <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
+    <form id="add-drug-form" novalidate onsubmit="handleAddNewDrug(event)" aria-labelledby="add-drug-title" class="space-y-3">
+      <div class="drug-modal-2col">
+        <div class="form-group">
+          <label for="modal-drug-id" class="lbl">Item ID <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="modal-drug-id" name="drug_id" required minlength="3" pattern=".*\S.*" placeholder="DRUG-031" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" autofocus data-error="modal-drug-id-error" class="field field-sm">
+          <span id="modal-drug-id-hint" class="field-hint hidden">Item ID is locked while editing to preserve prescription and audit history.</span>
+          <div id="modal-drug-id-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a unique Item ID (e.g. DRUG-031).</span></div>
+        </div>
+        <div class="form-group">
+          <label for="modal-drug-batch" class="lbl">Batch Number <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="modal-drug-batch" name="drug_batch" required minlength="2" pattern=".*\S.*" placeholder="B2026-X" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" data-error="modal-drug-batch-error" class="field field-sm">
+          <div id="modal-drug-batch-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a batch number.</span></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="modal-drug-name" class="lbl">Generic Name <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="modal-drug-name" name="drug_name" required minlength="2" pattern=".*\S.*" placeholder="e.g. Cefuroxime" enterkeyhint="next" data-error="modal-drug-name-error" class="field field-sm">
+        <div id="modal-drug-name-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter the generic drug name.</span></div>
+      </div>
+      <div class="form-group">
+        <label for="modal-drug-form" class="lbl">Dosage / Form <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="modal-drug-form" name="drug_form" required minlength="2" pattern=".*\S.*" placeholder="e.g. 500mg tablet" enterkeyhint="next" data-error="modal-drug-form-error" class="field field-sm">
+        <div id="modal-drug-form-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter the dosage and form (e.g. 500mg tablet).</span></div>
+      </div>
+      <div class="drug-modal-2col">
+        <div class="form-group">
+          <label for="modal-drug-price" class="lbl">Price (₱) <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="number" step="0.01" min="0.01" id="modal-drug-price" name="drug_price" required inputmode="decimal" enterkeyhint="next" data-error="modal-drug-price-error" class="field field-sm">
+          <div id="modal-drug-price-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a price greater than ₱0.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="modal-drug-expiry" class="lbl">Expiry Date <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="date" id="modal-drug-expiry" name="drug_expiry" required data-error="modal-drug-expiry-error" class="field field-sm">
+          <div id="modal-drug-expiry-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a valid expiration date.</span></div>
+        </div>
+      </div>
+      <div class="drug-modal-2col">
+        <div class="form-group">
+          <label for="modal-drug-stock" class="lbl">Stock <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="number" min="0" step="1" id="modal-drug-stock" name="drug_stock" required inputmode="numeric" enterkeyhint="next" data-error="modal-drug-stock-error" class="field field-sm">
+          <div id="modal-quick-restock-wrap" class="hidden flex flex-wrap items-center gap-1.5 pt-2">
+            <span class="text-[11px] font-semibold text-slate-500">Quick add:</span>
+            <button type="button" onclick="adjustModalDrugStock(10)" class="btn-quick-stock font-data">+10</button>
+            <button type="button" onclick="adjustModalDrugStock(25)" class="btn-quick-stock font-data">+25</button>
+            <button type="button" onclick="adjustModalDrugStock(50)" class="btn-quick-stock font-data">+50</button>
+          </div>
+          <div id="modal-drug-stock-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a whole stock count (0 or more).</span></div>
+        </div>
+        <div class="form-group">
+          <label for="modal-drug-lowlimit" class="lbl">Low Stock Limit <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="number" min="0" step="1" value="15" id="modal-drug-lowlimit" name="drug_lowlimit" required inputmode="numeric" enterkeyhint="done" data-error="modal-drug-lowlimit-error" class="field field-sm">
+          <div id="modal-drug-lowlimit-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a whole low-stock threshold (0 or more).</span></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="modal-drug-remarks" class="lbl">Stock Update Remarks (Logged to Audit Trail)</label>
+        <input type="text" id="modal-drug-remarks" maxlength="140" placeholder="e.g. Delivery receipt #DR-2026-92 / price aligned to DPRI" class="field field-sm">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="add-drug-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" id="add-drug-submit-btn" class="btn btn-p flex-1">Add Item</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: SERVICE INVOICE & 3-PART eSOA === -->
+<dialog id="receipt-modal" class="uc-dialog" aria-labelledby="receipt-dialog-title" closedby="any">
+  <div class="receipt-card">
+    <div class="receipt-head">
+      <div>
+        <h2 id="receipt-dialog-title" tabindex="-1" class="receipt-title">RECTO MEDICAL • UNICARE</h2>
+        <p class="receipt-subtitle">TIN 009-482-115-000 • BIR RR No. 7-2024 Service Invoice &amp; PhilHealth 3-Part SOA</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="receipt-status-pill" class="receipt-pill receipt-pill-paid">DISCHARGED (INVOICE PAID)</span>
+        <button type="button" command="close" commandfor="receipt-modal" aria-label="Close invoice" class="no-print receipt-close">×</button>
+      </div>
+    </div>
+
+    <div class="receipt-meta">
+      <div class="receipt-meta-row">
+        <span class="receipt-meta-k">Service Invoice No.:</span>
+        <span class="copy-wrap">
+          <span id="receipt-or-no" class="receipt-meta-v">—</span>
+          <button type="button" class="copy-button no-print" command="--copy" commandfor="receipt-or-no" aria-label="Copy Service Invoice Number">
+            <svg class="ic" data-ic="copy" style="width:13px;height:13px"></svg>
+          </button>
+          <span class="copy-tip no-print" role="status"></span>
+        </span>
+      </div>
+      <div class="receipt-meta-row">
+        <span class="receipt-meta-k">Supplementary Ref:</span>
+        <span id="receipt-supp-or" class="receipt-meta-v">—</span>
+      </div>
+      <p id="receipt-supp-disclaimer" class="receipt-tax-disclaimer">THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX</p>
+      <div class="receipt-meta-row">
+        <span class="receipt-meta-k">Patient / Account:</span>
+        <span id="receipt-patient" class="receipt-meta-v">—</span>
+      </div>
+      <div id="receipt-discount-id-row" class="receipt-meta-row hidden">
+        <span class="receipt-meta-k">Verified OSCA / PWD ID:</span>
+        <span id="receipt-discount-id" class="receipt-meta-v">—</span>
+      </div>
+      <div class="receipt-meta-row">
+        <span class="receipt-meta-k">Ward / Bed Released:</span>
+        <span id="receipt-ward" class="receipt-meta-v">—</span>
+      </div>
+      <div class="receipt-meta-row">
+        <span class="receipt-meta-k">Date &amp; Cashier Sign-Off:</span>
+        <span id="receipt-cashier" class="receipt-meta-v">—</span>
+      </div>
+    </div>
+
+    <div class="esoa-pf-box">
+      <p class="esoa-subhead">Component 2 • Attending Professional Fees (PRC / PHIC)</p>
+      <div id="receipt-pf-block"></div>
+    </div>
+
+    <div>
+      <p class="receipt-section-lbl">Component 3 • Itemized Facility &amp; Pharmacy Charges (Drug ID &amp; Lot)</p>
+      <div id="receipt-items" class="receipt-items uc-scroll"></div>
+    </div>
+
+    <div class="receipt-totals">
+      <p class="esoa-subhead">Component 1 • Summary of Fees &amp; Statutory Deductions</p>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Gross Charges (Before Surcharge):</span>
+        <span id="receipt-subtotal" class="receipt-tot-v">₱0.00</span>
+      </div>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Less: 12% VAT Exemption (SC/PWD):</span>
+        <span id="receipt-vat-exempt" class="receipt-tot-v">- ₱0.00</span>
+      </div>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Less: 20% Statutory Discount:</span>
+        <span id="receipt-stat-disc" class="receipt-tot-v">- ₱0.00</span>
+      </div>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Less: PhilHealth Case Rate Benefit:</span>
+        <span id="receipt-phic-deduct" class="receipt-tot-v">- ₱0.00</span>
+      </div>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Less: HMO / Manual Adjustment:</span>
+        <span id="receipt-discount" class="receipt-tot-v">- ₱0.00</span>
+      </div>
+      <div class="receipt-tot-row">
+        <span class="receipt-tot-k">Plus: Non-Discountable Surcharge:</span>
+        <span id="receipt-surcharge" class="receipt-tot-v">+ ₱0.00</span>
+      </div>
+      <p id="receipt-remarks-line" class="text-[10.5px] text-slate-600 pt-1"></p>
+    </div>
+
+    <div id="receipt-gate-pass" class="gate-pass-box hidden"></div>
+
+    <div class="receipt-banner">
+      <div>
+        <p class="receipt-banner-title">Net Balance Settled / Payable</p>
+        <p id="receipt-payment-mode" class="receipt-banner-sub">BIR EOPT Service Invoice</p>
+      </div>
+      <span id="receipt-final-total" class="receipt-banner-amt">₱0.00</span>
+    </div>
+
+    <div class="no-print receipt-actions">
+      <button type="button" onclick="window.print()" class="receipt-btn-sec">
+        <svg class="ic" data-ic="printer" style="width:15px;height:15px"></svg>
+        <span>Print Service Invoice / Gate Pass</span>
+      </button>
+      <button type="button" id="receipt-done-btn" command="close" commandfor="receipt-modal" class="receipt-btn-pri">Done &amp; Close Invoice</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: ADMIN AUTHENTICATION GATE FOR SETTLEMENT HISTORY === -->
+<dialog id="admin-unlock-modal" class="uc-dialog" aria-labelledby="admin-unlock-title" closedby="closerequest">
+  <div class="login-card space-y-4">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-brand-800 grid place-items-center shrink-0" aria-hidden="true">
+          <svg class="ic" data-ic="lockFilled" style="width:18px;height:18px"></svg>
+        </span>
+        <div>
+          <h2 id="admin-unlock-title" class="card-h">Admin Authorization</h2>
+          <p class="text-xs text-slate-500">Unlock Settlement History for this session</p>
+        </div>
+      </div>
+      <button type="button" command="close" commandfor="admin-unlock-modal" aria-label="Close Admin Authorization dialog" class="receipt-close">×</button>
+    </div>
+    <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> are required.</p>
+    <form id="admin-unlock-form" autocomplete="off" novalidate onsubmit="handleAdminHistoryUnlock(event)" aria-labelledby="admin-unlock-title" class="space-y-4">
+      <div class="form-group">
+        <label for="admin-unlock-username" class="lbl">Admin Username <span class="req-star" aria-hidden="true">*</span></label>
+        <span id="admin-unlock-username-hint" class="field-hint">Enter an authorized Hospital Administrator ID (e.g. admin.recto).</span>
+        <input type="text" id="admin-unlock-username" name="admin_username" required minlength="3" pattern=".*\S.*" placeholder="e.g. admin.recto" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" autofocus aria-describedby="admin-unlock-username-hint" data-error="admin-unlock-username-error" class="field font-data">
+        <div id="admin-unlock-username-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter an authorized Administrator username (e.g. admin.recto).</span></div>
+      </div>
+      <div class="form-group">
+        <label for="admin-unlock-password" class="lbl">Admin Password <span class="req-star" aria-hidden="true">*</span></label>
+        <div class="pw-wrap">
+          <input type="password" id="admin-unlock-password" name="admin_password" required minlength="4" placeholder="Enter admin password" autocomplete="new-password" enterkeyhint="done" data-error="admin-unlock-password-error" class="field font-data">
+          <button type="button" id="toggle-admin-unlock-password" class="pw-toggle" aria-pressed="false" aria-label="Show admin password" aria-describedby="admin-unlock-pw-warning">
+            <svg class="ic" id="toggle-admin-unlock-password-ic" data-ic="eye"></svg>
+          </button>
+        </div>
+        <span id="admin-unlock-pw-warning" class="visually-hidden">Warning: this will display your admin password on the screen.</span>
+        <div id="admin-unlock-password-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter the admin password (at least 4 characters).</span></div>
+      </div>
+      <div id="admin-unlock-error" role="alert" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"></div>
+      <div class="flex gap-2 pt-1">
+        <button type="button" command="close" commandfor="admin-unlock-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" id="admin-unlock-submit-btn" class="btn btn-p flex-1">Verify &amp; Unlock</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: REUSABLE UNICARE CONFIRMATION DIALOG === -->
+<dialog id="confirm-modal" class="uc-dialog" aria-labelledby="confirm-modal-title" closedby="closerequest">
+  <div class="confirm-card space-y-4">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+      <div class="flex items-center gap-2.5">
+        <span id="confirm-modal-badge" class="confirm-badge-danger" aria-hidden="true">
+          <svg class="ic" data-ic="alert" style="width:18px;height:18px"></svg>
+        </span>
+        <div>
+          <h2 id="confirm-modal-title" class="card-h">Confirm Expired Medicine Disposal</h2>
+          <p id="confirm-modal-subtitle" class="text-xs text-slate-500">Quarantine &amp; remove expired batch from inventory</p>
+        </div>
+      </div>
+      <button type="button" command="close" commandfor="confirm-modal" aria-label="Close confirmation dialog" class="receipt-close">×</button>
+    </div>
+    <div id="confirm-modal-meta" class="confirm-meta"></div>
+    <p id="confirm-modal-message" class="text-xs text-slate-600 leading-relaxed"></p>
+    <div class="flex gap-2 pt-1">
+      <button type="button" command="close" commandfor="confirm-modal" autofocus class="btn btn-s flex-1">Cancel</button>
+      <button type="button" id="confirm-modal-ok-btn" onclick="executeConfirmModalAction()" class="btn btn-danger flex-1">Confirm Disposal</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: MPI PATIENT REGISTER / EDIT === -->
+<dialog id="patient-modal" class="uc-dialog" aria-labelledby="patient-modal-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h2 id="patient-modal-title" class="card-h">Register New MPI Patient</h2>
+      <button type="button" command="close" commandfor="patient-modal" aria-label="Close Patient dialog" class="receipt-close">×</button>
+    </div>
+    <p class="req-legend">Fields marked <span class="req-star" aria-hidden="true">*</span> follow PHIE / DOH Minimum Dataset requirements.</p>
+    <form id="patient-form" novalidate onsubmit="handleSavePatient(event)" class="space-y-3">
+      <div class="uc-2col-grid">
+        <div class="form-group">
+          <label for="pt-modal-fullname" class="lbl">Full Legal Name <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="pt-modal-fullname" required minlength="2" placeholder="e.g. Maria Clara Santos" data-error="pt-fullname-error" class="field field-sm">
+          <div id="pt-fullname-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter full name (min 2 chars).</span></div>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-dob" class="lbl">Date of Birth <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="date" id="pt-modal-dob" required data-error="pt-dob-error" class="field field-sm font-data">
+          <div id="pt-dob-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select date of birth.</span></div>
+        </div>
+      </div>
+      <div class="uc-3col-grid">
+        <div class="form-group">
+          <label for="pt-modal-sex" class="lbl">Sex at Birth <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="pt-modal-sex" required class="field field-sm"><option value="Female">Female</option><option value="Male">Male</option></select>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-civil" class="lbl">Civil Status</label>
+          <select id="pt-modal-civil" class="field field-sm"><option value="Single">Single</option><option value="Married">Married</option><option value="Widowed">Widowed</option><option value="Separated">Separated</option></select>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-mobile" class="lbl">Mobile No. <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="tel" id="pt-modal-mobile" required minlength="7" placeholder="09171234567" data-error="pt-mobile-error" class="field field-sm font-data">
+          <div id="pt-mobile-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter contact number.</span></div>
+        </div>
+      </div>
+      <div class="uc-2col-grid">
+        <div class="form-group">
+          <label for="pt-modal-address" class="lbl">Complete Address (Barangay / City) <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="pt-modal-address" required minlength="5" placeholder="e.g. Brgy. 394, Sampaloc, Manila" data-error="pt-addr-error" class="field field-sm">
+          <div id="pt-addr-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter residential address.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-emergency" class="lbl">Emergency Contact (Name &amp; Phone)</label>
+          <input type="text" id="pt-modal-emergency" placeholder="e.g. Juan Santos (0918-555-0190)" class="field field-sm">
+        </div>
+      </div>
+      <div class="uc-3col-grid">
+        <div class="form-group">
+          <label for="pt-modal-philhealth" class="lbl">PhilHealth PIN</label>
+          <input type="text" id="pt-modal-philhealth" placeholder="01-012345678-9" class="field field-sm font-data">
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-discount-cat" class="lbl">Statutory Category</label>
+          <select id="pt-modal-discount-cat" onchange="syncPatientDiscountIdRequirement()" class="field field-sm">
+            <option value="None">Regular</option>
+            <option value="Senior Citizen">Senior Citizen (RA 9994)</option>
+            <option value="PWD">PWD (RA 10754)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-discount-id" class="lbl">OSCA / PWD ID No.</label>
+          <input type="text" id="pt-modal-discount-id" placeholder="Required if Senior / PWD" data-error="pt-discid-error" class="field field-sm font-data">
+          <div id="pt-discid-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter OSCA or PWD ID number.</span></div>
+        </div>
+      </div>
+      <div class="uc-3col-grid">
+        <div class="form-group">
+          <label for="pt-modal-blood-type" class="lbl">Blood Type</label>
+          <select id="pt-modal-blood-type" class="field field-sm font-data">
+            <option value="Unknown">Unknown</option>
+            <option value="O+">O+</option><option value="O-">O-</option>
+            <option value="A+">A+</option><option value="A-">A-</option>
+            <option value="B+">B+</option><option value="B-">B-</option>
+            <option value="AB+">AB+</option><option value="AB-">AB-</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-allergies" class="lbl">Known Allergies</label>
+          <input type="text" id="pt-modal-allergies" value="None Known" class="field field-sm">
+        </div>
+        <div class="form-group">
+          <label for="pt-modal-remarks" class="lbl">Registration / Edit Remarks</label>
+          <input type="text" id="pt-modal-remarks" placeholder="Audit trail note..." class="field field-sm">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="pt-modal-privacy-consent" class="uc-consent-check">
+          <input type="checkbox" id="pt-modal-privacy-consent" required data-error="pt-privacy-err">
+          <span>Patient / legal guardian acknowledged the <b>RA 10173 Data Privacy Notice</b> (Health Privacy Code / Joint AO 2016-0002). <span class="req-star" aria-hidden="true">*</span></span>
+        </label>
+        <div id="pt-privacy-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Confirm RA 10173 Data Privacy consent acknowledgement.</span></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="patient-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" id="patient-modal-submit-btn" class="btn btn-p flex-1">Register Patient</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: INPATIENT BED / ROOM TRANSFER === -->
+<dialog id="transfer-bed-modal" class="uc-dialog" aria-labelledby="transfer-modal-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <div>
+        <h2 id="transfer-modal-title" class="card-h">Transfer Bed / Update Admission</h2>
+        <p id="transfer-modal-sub" class="text-xs text-slate-500"></p>
+      </div>
+      <button type="button" command="close" commandfor="transfer-bed-modal" aria-label="Close Transfer dialog" class="receipt-close">×</button>
+    </div>
+    <form id="transfer-bed-form" novalidate onsubmit="handleBedTransfer(event)" class="space-y-3">
+      <div class="uc-2col-grid">
+        <div class="form-group">
+          <label for="transfer-contagious" class="lbl">Transmission Status <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="transfer-contagious" required onchange="syncTransferIllnessAndBeds()" class="field field-sm">
+            <option value="Non-Contagious">Non-Contagious</option>
+            <option value="Contagious">Contagious</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="transfer-illness" class="lbl">Illness Classification <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="transfer-illness" required onchange="populateBedOptionsForSelect(document.getElementById('transfer-bed-select'), document.getElementById('transfer-contagious').value, this.value, true)" class="field field-sm"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="transfer-bed-select" class="lbl">Target Compatible Bed <span class="req-star" aria-hidden="true">*</span></label>
+        <select id="transfer-bed-select" required data-error="transfer-bed-err" class="field field-sm"></select>
+        <div id="transfer-bed-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a compatible available bed.</span></div>
+      </div>
+      <div class="uc-3col-grid">
+        <div class="form-group">
+          <label for="transfer-doctor-select" class="lbl">Attending Specialist <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="transfer-doctor-select" required class="field field-sm"></select>
+        </div>
+        <div class="form-group">
+          <label for="transfer-prior-days" class="lbl">Days Elapsed in Prior Bed <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="number" id="transfer-prior-days" min="0" max="365" step="1" value="1" required class="field field-sm font-data">
+        </div>
+        <div class="form-group">
+          <label for="transfer-icd10" class="lbl">Updated ICD-10 Code</label>
+          <input type="text" id="transfer-icd10" class="field field-sm font-data">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="transfer-remarks" class="lbl">Transfer Justification / Remarks <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="transfer-remarks" required minlength="3" placeholder="e.g. Step-down from Isolation ICU to Ward" data-error="transfer-rem-err" class="field field-sm">
+        <div id="transfer-rem-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter transfer reason.</span></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="transfer-bed-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" class="btn btn-p flex-1">Confirm Transfer</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: DISCHARGE CLEARANCE SIGN-OFF === -->
+<dialog id="clearance-modal" class="uc-dialog" aria-labelledby="clr-modal-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <div>
+        <h2 id="clr-modal-title" class="card-h">Discharge Clearance Sign-Off</h2>
+        <p id="clr-modal-sub" class="text-xs text-slate-500"></p>
+      </div>
+      <button type="button" command="close" commandfor="clearance-modal" aria-label="Close Clearance dialog" class="receipt-close">×</button>
+    </div>
+    <form id="clearance-form" novalidate onsubmit="handleSubmitClearance(event)" class="space-y-3">
+      <div id="clr-clinical-fields" class="space-y-3">
+        <div class="form-group">
+          <label for="clr-final-icd10" class="lbl">Final Discharge Diagnosis (ICD-10) <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="clr-final-icd10" required minlength="3" placeholder="e.g. J18.1 • Community-Acquired Pneumonia" data-error="clr-icd-err" class="field field-sm font-data">
+          <div id="clr-icd-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter final ICD-10 diagnosis.</span></div>
+        </div>
+        <div class="uc-2col-grid">
+          <div class="form-group">
+            <label for="clr-disposition" class="lbl">Discharge Disposition <span class="req-star" aria-hidden="true">*</span></label>
+            <select id="clr-disposition" required class="field field-sm">
+              <option value="Improved">Improved</option>
+              <option value="Recovered">Recovered</option>
+              <option value="Transferred">Transferred to Another Facility</option>
+              <option value="HAMA">HAMA (Home Against Medical Advice)</option>
+              <option value="Expired">Expired</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="clr-prc-license" class="lbl">PRC License No. <span class="req-star" aria-hidden="true">*</span></label>
+            <input type="text" id="clr-prc-license" required minlength="4" placeholder="PRC-0109531" data-error="clr-prc-err" class="field field-sm font-data">
+            <div id="clr-prc-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter PRC License No.</span></div>
+          </div>
+        </div>
+      </div>
+      <div id="clr-pharmacy-summary" class="hidden p-3 rounded-2xl bg-brand-50 border border-brand-100 text-xs"></div>
+      <div class="form-group">
+        <label for="clr-signoff-name" class="lbl">Electronic Sign-Off Attribution <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="clr-signoff-name" required minlength="3" data-error="clr-sign-err" class="field field-sm font-data">
+        <div id="clr-sign-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter staff sign-off name.</span></div>
+      </div>
+      <div class="form-group">
+        <label for="clr-remarks" class="lbl">Clearance Remarks / Instructions <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="clr-remarks" required minlength="3" data-error="clr-rem-err" class="field field-sm">
+        <div id="clr-rem-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter clearance remarks.</span></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="clearance-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" id="clr-submit-btn" class="btn btn-p flex-1">Sign Clearance</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: OPD APPOINTMENT CANCEL / RESCHEDULE === -->
+<dialog id="opd-action-modal" class="uc-dialog" aria-labelledby="opd-action-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <div>
+        <h2 id="opd-action-title" class="card-h">Appointment Action</h2>
+        <p id="opd-action-sub" class="text-xs text-slate-500"></p>
+      </div>
+      <button type="button" command="close" commandfor="opd-action-modal" aria-label="Close Appointment Action dialog" class="receipt-close">×</button>
+    </div>
+    <form id="opd-action-form" novalidate onsubmit="handleOpdActionSubmit(event)" class="space-y-3">
+      <div id="opd-reschedule-fields" class="hidden space-y-3">
+        <div class="form-group">
+          <label for="opd-resched-doctor" class="lbl">Doctor <span class="req-star" aria-hidden="true">*</span></label>
+          <select id="opd-resched-doctor" class="field field-sm"></select>
+        </div>
+        <div class="uc-2col-grid">
+          <div class="form-group">
+            <label for="opd-resched-date" class="lbl">New Date <span class="req-star" aria-hidden="true">*</span></label>
+            <input type="date" id="opd-resched-date" class="field field-sm font-data">
+          </div>
+          <div class="form-group">
+            <label for="opd-resched-slot" class="lbl">New Time Slot <span class="req-star" aria-hidden="true">*</span></label>
+            <select id="opd-resched-slot" class="field field-sm"></select>
+          </div>
+        </div>
+      </div>
+      <div id="opd-cancel-code-wrap" class="form-group">
+        <label for="opd-cancel-reason-code" class="lbl">Cancellation Category Code <span class="req-star" aria-hidden="true">*</span></label>
+        <select id="opd-cancel-reason-code" required class="field field-sm">
+          <option value="Patient Requested">Patient Requested</option>
+          <option value="Patient No-Show">Patient No-Show</option>
+          <option value="Doctor Unavailable">Doctor Unavailable</option>
+          <option value="Referred to ER/IPD">Referred to ER / IPD Admission</option>
+          <option value="Duplicate Booking">Duplicate Booking</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label id="opd-action-reason-lbl" for="opd-action-reason" class="lbl">Cancellation Reason / Remarks <span class="req-star" aria-hidden="true">*</span></label>
+        <input type="text" id="opd-action-reason" required minlength="3" data-error="opd-reason-err" class="field field-sm">
+        <div id="opd-reason-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter a brief reason (min 3 characters).</span></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="opd-action-modal" class="btn btn-s flex-1">Back</button>
+        <button type="submit" id="opd-action-submit-btn" class="btn btn-danger flex-1">Confirm Cancellation</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- === NATIVE MODAL DIALOG: RA 9439 SECURED PROMISSORY NOTE CO-MAKER === -->
+<dialog id="promissory-modal" class="uc-dialog" aria-labelledby="pn-modal-title" closedby="closerequest">
+  <div class="card w-full !p-6 space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <div>
+        <h2 id="pn-modal-title" class="card-h">RA 9439 Secured Promissory Note</h2>
+        <p id="pn-modal-sub" class="text-xs text-slate-500"></p>
+      </div>
+      <button type="button" command="close" commandfor="promissory-modal" aria-label="Close Promissory dialog" class="receipt-close">×</button>
+    </div>
+    <p class="ra9439-note-box is-covered">Under <b>RA 9439 &amp; DOH AO No. 2008-0001</b>, an inpatient Promissory Note must be secured by a solidary Co-Maker guarantee or mortgage prior to Gate Pass release.</p>
+    <div id="pn-private-override-banner" class="ra9439-note-box hidden"></div>
+    <form id="promissory-form" novalidate onsubmit="handlePromissoryModalSubmit(event)" class="space-y-3">
+      <div class="uc-2col-grid">
+        <div class="form-group">
+          <label for="pn-comaker-name" class="lbl">Co-Maker / Guarantor Full Name <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="pn-comaker-name" required minlength="2" placeholder="e.g. Elena Katigbak" data-error="pn-cm-err" class="field field-sm">
+          <div id="pn-cm-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter co-maker full name.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="pn-comaker-rel" class="lbl">Relationship to Patient <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="pn-comaker-rel" required minlength="2" placeholder="e.g. Spouse / Parent" data-error="pn-rel-err" class="field field-sm">
+          <div id="pn-rel-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter relationship.</span></div>
+        </div>
+      </div>
+      <div class="uc-3col-grid">
+        <div class="form-group">
+          <label for="pn-comaker-contact" class="lbl">Co-Maker Contact <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="tel" id="pn-comaker-contact" required minlength="7" placeholder="09171234567" data-error="pn-phone-err" class="field field-sm font-data">
+          <div id="pn-phone-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter phone number.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="pn-security-type" class="lbl">Security Type</label>
+          <select id="pn-security-type" class="field field-sm">
+            <option value="Solidary Co-Maker Guarantee">Solidary Co-Maker Guarantee</option>
+            <option value="Property Mortgage">Property Mortgage</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pn-due-date" class="lbl">Promissory Due Date <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="date" id="pn-due-date" required class="field field-sm font-data">
+        </div>
+      </div>
+      <div class="uc-2col-grid">
+        <div class="form-group">
+          <label for="pn-comaker-id" class="lbl">Co-Maker Gov ID Type &amp; No. <span class="req-star" aria-hidden="true">*</span></label>
+          <input type="text" id="pn-comaker-id" required minlength="4" placeholder="e.g. UMID-0112-884129 / PhilSys No." data-error="pn-gid-err" class="field field-sm font-data">
+          <div id="pn-gid-err" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Enter valid guarantor ID number.</span></div>
+        </div>
+        <div class="form-group">
+          <label for="pn-remarks" class="lbl">Promissory Remarks / Terms</label>
+          <input type="text" id="pn-remarks" placeholder="e.g. Installment agreement signed" class="field field-sm">
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" command="close" commandfor="promissory-modal" class="btn btn-s flex-1">Cancel</button>
+        <button type="submit" class="btn btn-a flex-1">Execute Promissory &amp; Discharge</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<script src="supabase-config.js"></script>
+<script src="supabase-api.js"></script>
+<script src="js/data-models.js"></script>
+<script src="js/app-core.js"></script>
+<script src="js/modules/patients.js"></script>
+<script src="js/modules/inpatient.js"></script>
+<script src="js/modules/clearances.js"></script>
+<script src="js/modules/pharmacy.js"></script>
+<script src="js/modules/triage.js"></script>
+<script src="js/modules/billing.js"></script>
+<script src="js/modules/audit.js"></script>
+<script src="js/modules/dashboard.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

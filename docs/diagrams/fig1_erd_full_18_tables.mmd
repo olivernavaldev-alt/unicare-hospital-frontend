@@ -1,0 +1,199 @@
+%% Figure 1 (Unified): UNICARE (Recto Medical) — Complete 18-Table 3NF Supabase ERD
+%% Paste directly into https://mermaid.live (Mermaid v11+)
+%% Reflects 100% of public tables in supabase/migrations/001_schema.sql
+
+erDiagram
+    STAFF_PROFILES {
+        uuid id PK
+        text username UK
+        text email UK
+        text full_name
+        text role
+        boolean is_active
+    }
+    DOCTORS {
+        bigint id PK
+        text full_name UK
+        text specialty
+        numeric consultation_fee
+    }
+    ILLNESS_CATEGORIES {
+        text category_name PK
+        text contagious_status
+        bigint suggested_doctor_id FK
+    }
+    ROOMS {
+        bigint id PK
+        text room_code UK
+        text room_name
+        text ward_type
+        text contagious_status
+        numeric daily_rate
+    }
+    ROOM_ALLOWED_ILLNESSES {
+        bigint room_id PK,FK
+        text illness_category PK,FK
+    }
+    BEDS {
+        bigint id PK
+        bigint room_id FK
+        text bed_label UK
+        boolean is_active
+    }
+    PATIENTS {
+        bigint id PK
+        text mrn UK
+        text full_name
+        text normalized_name
+    }
+    ADMISSIONS {
+        bigint id PK
+        bigint patient_id FK
+        bigint bed_id FK
+        bigint attending_doctor_id FK
+        text illness_category FK
+        int stay_days
+        timestamptz admitted_at
+        timestamptz discharged_at
+        uuid admitted_by FK
+    }
+    APPOINTMENTS {
+        bigint id PK
+        bigint patient_id FK
+        bigint doctor_id FK
+        date appointment_date
+        text time_slot
+        text status
+        uuid booked_by FK
+    }
+    MEDICATIONS {
+        bigint id PK
+        text drug_code UK
+        text generic_name
+        text dosage_form
+        numeric unit_price
+        int low_stock_limit
+    }
+    MEDICATION_BATCHES {
+        bigint id PK
+        bigint medication_id FK
+        text batch_no
+        int stock_qty
+        date expiry_date
+        text status
+        uuid disposed_by FK
+    }
+    BILLING_LEDGERS {
+        bigint id PK
+        text visit_type
+        bigint patient_id FK
+        bigint admission_id FK,UK
+        bigint appointment_id FK,UK
+        text walkin_ticket_code UK
+        bigint doctor_id FK
+        text status
+        text or_number UK
+        numeric settled_total
+        uuid issued_by FK
+        uuid paid_by FK
+    }
+    PRESCRIPTION_ITEMS {
+        bigint id PK
+        bigint billing_ledger_id FK
+        bigint medication_id FK
+        bigint batch_id FK
+        int qty
+        numeric unit_price_snapshot
+        numeric subtotal
+        uuid dispensed_by FK
+    }
+    STOCK_MOVEMENTS {
+        bigint id PK
+        bigint batch_id FK
+        text movement_type
+        int qty_delta
+        int balance_after
+        bigint billing_ledger_id FK
+        uuid performed_by FK
+    }
+    PAYMENT_EVENTS {
+        bigint id PK
+        bigint billing_ledger_id FK
+        text event_type
+        numeric amount
+        uuid performed_by FK
+    }
+    HISTORY_ACCESS_OVERRIDES {
+        bigint id PK
+        uuid target_staff_id FK
+        uuid granted_by_admin_id FK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    AUDIT_LOGS {
+        bigint id PK
+        uuid actor_staff_id FK
+        text actor_role
+        text action
+        text entity_type
+        text entity_id
+        jsonb details
+    }
+    DAILY_RECEIPT_COUNTERS {
+        date receipt_date PK
+        int last_seq
+    }
+
+    DOCTORS ||--o{ ILLNESS_CATEGORIES : "suggested_for"
+    ROOMS ||--o{ ROOM_ALLOWED_ILLNESSES : "permits"
+    ILLNESS_CATEGORIES ||--o{ ROOM_ALLOWED_ILLNESSES : "mapped_to"
+    ROOMS ||--o{ BEDS : "contains"
+    PATIENTS ||--o{ ADMISSIONS : "admitted_in"
+    BEDS ||--o{ ADMISSIONS : "assigned_to"
+    DOCTORS ||--o{ ADMISSIONS : "attends"
+    ILLNESS_CATEGORIES ||--o{ ADMISSIONS : "classifies"
+    PATIENTS ||--o{ APPOINTMENTS : "scheduled_for"
+    DOCTORS ||--o{ APPOINTMENTS : "consults"
+    PATIENTS |o--o{ BILLING_LEDGERS : "owns"
+    DOCTORS |o--o{ BILLING_LEDGERS : "billed_for"
+    ADMISSIONS ||--o| BILLING_LEDGERS : "opens_IPD"
+    APPOINTMENTS ||--o| BILLING_LEDGERS : "opens_OPD"
+    DAILY_RECEIPT_COUNTERS ||..o{ BILLING_LEDGERS : "issues_OR"
+    MEDICATIONS ||--o{ MEDICATION_BATCHES : "stocked_as"
+    MEDICATION_BATCHES ||--o{ STOCK_MOVEMENTS : "tracks"
+    BILLING_LEDGERS |o--o{ STOCK_MOVEMENTS : "dispense_ref"
+    MEDICATIONS ||--o{ PRESCRIPTION_ITEMS : "catalog"
+    MEDICATION_BATCHES ||--o{ PRESCRIPTION_ITEMS : "dispensed_from"
+    BILLING_LEDGERS ||--o{ PRESCRIPTION_ITEMS : "itemized_on"
+    BILLING_LEDGERS ||--o{ PAYMENT_EVENTS : "settled_via"
+    STAFF_PROFILES ||--o{ ADMISSIONS : "admits"
+    STAFF_PROFILES ||--o{ APPOINTMENTS : "books"
+    STAFF_PROFILES ||--o{ MEDICATION_BATCHES : "disposes"
+    STAFF_PROFILES ||--o{ PRESCRIPTION_ITEMS : "dispenses"
+    STAFF_PROFILES ||--o{ STOCK_MOVEMENTS : "performs"
+    STAFF_PROFILES ||--o{ PAYMENT_EVENTS : "records"
+    STAFF_PROFILES ||--o{ BILLING_LEDGERS : "settles"
+    STAFF_PROFILES ||--o{ HISTORY_ACCESS_OVERRIDES : "grants_or_receives"
+    STAFF_PROFILES ||--o{ AUDIT_LOGS : "logs"
+
+    classDef ward fill:#FFF7ED,stroke:#F59E0B,color:#7C2D12
+    classDef clinical fill:#ECFEFF,stroke:#06B6D4,color:#164E63
+    classDef patient fill:#FDF4FF,stroke:#D946EF,color:#701A75
+    classDef ipd fill:#F0FDFA,stroke:#14B8A6,color:#134E4A
+    classDef opd fill:#ECFDF5,stroke:#22C55E,color:#14532D
+    classDef billing fill:#F7FEE7,stroke:#84CC16,color:#365314
+    classDef med fill:#FEFCE8,stroke:#EAB308,color:#713F12
+    classDef batch fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A
+    classDef rx fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D
+    classDef gov fill:#F5F3FF,stroke:#8B5CF6,color:#4C1D95
+
+    class ROOMS,BEDS,ILLNESS_CATEGORIES,ROOM_ALLOWED_ILLNESSES ward
+    class DOCTORS clinical
+    class PATIENTS patient
+    class ADMISSIONS ipd
+    class APPOINTMENTS opd
+    class BILLING_LEDGERS,DAILY_RECEIPT_COUNTERS,PAYMENT_EVENTS billing
+    class MEDICATIONS med
+    class MEDICATION_BATCHES,STOCK_MOVEMENTS batch
+    class PRESCRIPTION_ITEMS rx
+    class STAFF_PROFILES,HISTORY_ACCESS_OVERRIDES,AUDIT_LOGS gov
