@@ -330,6 +330,17 @@ function disposeExpiredMedication(lotKey) {
         onConfirm: async () => {
             const target = findActiveMedByKey(getMedLotKey(med));
             if (!target) return;
+            if (isSupabaseLive()) {
+                try {
+                    await window.UnicareBackend.disposeExpiredBatch(target.id, target.batch, target.batchId || null);
+                    stagedBasket = stagedBasket.filter(item => item.lotKey !== getMedLotKey(target));
+                    await refreshFromSupabase();
+                    showAlert(`Expired Stock Disposed: Quarantined ${target.name} (${target.id} • Batch ${target.batch}, Exp: ${target.expiry}).`);
+                } catch (err) {
+                    showAlert(`Disposal Error: ${err.message || 'Unable to dispose expired batch.'}`, true);
+                }
+                return;
+            }
             const qtyBefore = target.stock;
             const disposedAt = formatSettlementDate(new Date());
             disposalLog.push({
@@ -430,6 +441,7 @@ function addDrugToBasket() {
     } else {
         stagedBasket.push({
             lotKey,
+            batchId: med.batchId || null,
             drugId: med.id,
             batch: med.batch,
             expiry: med.expiry,
@@ -532,6 +544,43 @@ async function finalizePrescriptionDispense() {
 
     const patientVal = document.getElementById('dispense-patient').value;
     const remarks = (document.getElementById('dispense-remarks')?.value || '').trim();
+
+    if (isSupabaseLive()) {
+        const customName = patientVal === 'walkin' ? (document.getElementById('dispense-walkin-name')?.value || '').trim() : null;
+        const billingLedgerId = patientVal === 'walkin' ? null : parseInt(patientVal, 10);
+        if (patientVal !== 'walkin' && (Number.isNaN(billingLedgerId) || !ledgers.some(l => l.id === billingLedgerId))) {
+            showAlert('Dispense Error: Select an active encounter or Walk-In OTC.', true);
+            return;
+        }
+        await withButtonBusy(finalizeBtn, 'Dispensing…', async () => {
+            try {
+                const rpcItems = stagedBasket.map(item => ({
+                    drug_code: item.drugId,
+                    batch_no: item.batch || null,
+                    batch_id: item.batchId || null,
+                    qty: item.qty
+                }));
+                const res = await window.UnicareBackend.dispensePrescription({
+                    billingLedgerId,
+                    walkinName: customName,
+                    items: rpcItems,
+                    remarks
+                });
+                if (patientVal === 'walkin' && document.getElementById('dispense-walkin-name')) {
+                    document.getElementById('dispense-walkin-name').value = '';
+                }
+                if (document.getElementById('dispense-remarks')) {
+                    document.getElementById('dispense-remarks').value = '';
+                }
+                stagedBasket = [];
+                await refreshFromSupabase();
+                showAlert(`Dispensed (${fmtPeso(res?.total_dispensed || 0)}) to ${res?.account_label || 'patient'} cleanly.`);
+            } catch (err) {
+                showAlert(`Dispense Error: ${err.message || 'Database rejected dispense request.'}`, true);
+            }
+        });
+        return;
+    }
 
     for (const bItem of stagedBasket) {
         const med = findActiveMedByKey(bItem.lotKey || bItem.drugId);
@@ -788,6 +837,32 @@ async function handleAddNewDrug(e) {
         return;
     }
 
+    if (isSupabaseLive()) {
+        const submitBtn = document.querySelector('#add-drug-form button[type="submit"]');
+        await withButtonBusy(submitBtn, isEdit ? 'Updating…' : 'Saving…', async () => {
+            try {
+                await window.UnicareBackend.upsertMedicationStock({
+                    drugCode: id,
+                    batchNo: batch,
+                    genericName: name,
+                    dosageForm: form,
+                    unitPrice: price,
+                    stockQty: stock,
+                    expiryDate: expiry,
+                    lowStockLimit: lowLimit,
+                    source: isEdit ? 'RESTOCK_EDIT' : 'ADD_BATCH_LOT',
+                    remarks
+                });
+                closeAddDrugModal();
+                await refreshFromSupabase();
+                showAlert(`Catalog Updated: Saved ${name} (${id} • Batch ${batch} • Stock: ${stock}).`);
+            } catch (err) {
+                showAlert(`Catalog Error: ${err.message || 'Unable to save medication batch.'}`, true);
+            }
+        });
+        return;
+    }
+
     const stampedNow = formatSettlementDate(new Date());
 
     if (isEdit) {
@@ -900,7 +975,7 @@ function parseCsvLine(line) {
     return fields;
 }
 
-function importPharmacyCsvText(csvText, fileName = 'inventory.csv') {
+async function importPharmacyCsvText(csvText, fileName = 'inventory.csv') {
     const lines = String(csvText || '')
         .replace(/^\uFEFF/, '')
         .split(/\r?\n/)
@@ -933,6 +1008,34 @@ function importPharmacyCsvText(csvText, fileName = 'inventory.csv') {
     if (validRows.length === 0) {
         showAlert(`Import Failed: No valid medication rows found in [${fileName}]. Expected columns: id, batch, name, form, price, stock, expiry.`, true);
         return { imported: 0, updated: 0, added: 0, skipped };
+    }
+
+    if (isSupabaseLive()) {
+        try {
+            const rpcRows = validRows.map(r => ({
+                drug_code: r.id,
+                batch_no: r.batch,
+                generic_name: r.name,
+                dosage_form: r.form,
+                unit_price: r.price,
+                stock_qty: r.stock,
+                expiry_date: r.expiry
+            }));
+            const res = await window.UnicareBackend.importPharmacyCsvBatch(rpcRows, fileName);
+            await refreshFromSupabase();
+            const imp = Number(res?.imported || validRows.length);
+            const skippedNote = skipped ? ` (${skipped} invalid row${skipped === 1 ? '' : 's'} skipped)` : '';
+            showAlert(`Imported ${imp} medication lot(s) from [${fileName}]${skippedNote}.`);
+            return {
+                imported: imp,
+                updated: Number(res?.updated || 0),
+                added: Number(res?.added || 0),
+                skipped
+            };
+        } catch (err) {
+            showAlert(`Import Error: ${err.message || 'Database rejected CSV import.'}`, true);
+            return { imported: 0, updated: 0, added: 0, skipped };
+        }
     }
 
     let imported = 0;
@@ -1005,8 +1108,8 @@ function importPharmacyCsvText(csvText, fileName = 'inventory.csv') {
 function handleSheetImport(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const finish = (text) => {
-        importPharmacyCsvText(text, file.name);
+    const finish = async (text) => {
+        await importPharmacyCsvText(text, file.name);
         e.target.value = '';
     };
     if (typeof file.text === 'function') {

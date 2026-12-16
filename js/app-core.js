@@ -2060,7 +2060,7 @@ function toggleLoginRecoveryPanel(showRecovery) {
     }
 }
 
-function handleForgotPasswordSubmit(e) {
+async function handleForgotPasswordSubmit(e) {
     e.preventDefault();
     setDialogInlineError('forgot-recovery-error', '');
     if (!validateFormControls(e.target)) return;
@@ -2069,32 +2069,59 @@ function handleForgotPasswordSubmit(e) {
     const role = document.getElementById('forgot-role').value;
     const note = (document.getElementById('forgot-note').value || '').trim();
 
-    const ticketNum = nextResetReqId++;
-    const ticketCode = `PWR-2026-${String(ticketNum).padStart(3, '0')}`;
-    const reqObj = {
-        id: ticketNum,
-        ticketCode,
-        username: uname,
-        requestedRole: role,
-        contactNote: note || 'Terminal verification requested at workstation.',
-        status: 'Pending',
-        requestedAt: formatSettlementDate(new Date()),
-        resolvedBy: null,
-        resolutionRemarks: '',
-        resolvedAt: null
-    };
-    if (Array.isArray(passwordResetRequests)) {
-        passwordResetRequests.unshift(reqObj);
+    let ticketCode = '';
+    if (isSupabaseLive()) {
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        try {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+            }
+            const res = await window.UnicareBackend.submitPasswordResetRequest({
+                username: uname,
+                requestedRole: role,
+                contactNote: note || 'Terminal verification requested at workstation.'
+            });
+            ticketCode = res.ticket_code || `PWR-${new Date().getFullYear()}-${String(res.id || 1).padStart(3, '0')}`;
+        } catch (err) {
+            const msg = err.message || 'Unable to submit password recovery ticket.';
+            setDialogInlineError('forgot-recovery-error', msg);
+            showAlert(`Recovery Request Error: ${msg}`, true);
+            return;
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute('aria-busy');
+            }
+        }
+    } else {
+        const ticketNum = nextResetReqId++;
+        ticketCode = `PWR-2026-${String(ticketNum).padStart(3, '0')}`;
+        const reqObj = {
+            id: ticketNum,
+            ticketCode,
+            username: uname,
+            requestedRole: role,
+            contactNote: note || 'Terminal verification requested at workstation.',
+            status: 'Pending',
+            requestedAt: formatSettlementDate(new Date()),
+            resolvedBy: null,
+            resolutionRemarks: '',
+            resolvedAt: null
+        };
+        if (Array.isArray(passwordResetRequests)) {
+            passwordResetRequests.unshift(reqObj);
+        }
+        appendAuditLog({
+            module: 'Security',
+            action: 'REQUEST_PASSWORD_RESET',
+            entityType: 'staff_profile',
+            entityId: uname,
+            summary: `Submitted password recovery ticket ${ticketCode} for ${uname} (${role}).`,
+            remarks: reqObj.contactNote,
+            signedBy: `${uname} (Self-Service Request)`
+        });
     }
-    appendAuditLog({
-        module: 'Security',
-        action: 'REQUEST_PASSWORD_RESET',
-        entityType: 'staff_profile',
-        entityId: uname,
-        summary: `Submitted password recovery ticket ${ticketCode} for ${uname} (${role}).`,
-        remarks: reqObj.contactNote,
-        signedBy: `${uname} (Self-Service Request)`
-    });
     pushNotificationItem(`Security Ticket ${ticketCode}: ${uname} (${role}) requested an Admin-verified password reset.`, false);
 
     const statusEl = document.getElementById('forgot-recovery-status');
@@ -2174,8 +2201,12 @@ async function handleStaffLogin(e) {
     setDialogInlineError('login-auth-error', '');
     if (!validateFormControls(e.target)) return;
     const role = document.getElementById('login-role').value;
-    const uname = (document.getElementById('login-username').value || '').trim() || 'admin.recto';
+    const uname = (document.getElementById('login-username').value || '').trim();
     const pw = document.getElementById('login-password').value || '';
+    if (!uname || !pw) {
+        setDialogInlineError('login-auth-error', 'Enter both your assigned staff username and password.');
+        return;
+    }
     const roleRoutes = {
         "Hospital Administrator": "dashboard",
         "Front Desk & Admissions Staff": "inpatient",

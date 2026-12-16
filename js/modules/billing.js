@@ -488,6 +488,15 @@ function handleStayDaysChange() {
     document.getElementById('bill-room-cost').textContent = fmtPeso(roomCost);
     recalculateTotalBill();
     updateDashboardMetrics();
+
+    if (isSupabaseLive()) {
+        clearTimeout(_stayDaysSyncTimer);
+        _stayDaysSyncTimer = setTimeout(() => {
+            window.UnicareBackend.updateInpatientStayDays(ledger.id, parsed).catch(err => {
+                showAlert(`Stay Duration Sync Error: ${err.message || 'Unable to save stay days.'}`, true);
+            });
+        }, 450);
+    }
 }
 
 function recalculateTotalBill() {
@@ -708,6 +717,18 @@ async function executePromissorySettlement(ledgerId) {
         return;
     }
 
+    if (isSupabaseLive()) {
+        try {
+            const rpcRes = await window.UnicareBackend.settlePromissoryNote(ledger.id, ledger.version || null);
+            await refreshFromSupabase();
+            openReceiptModal(mapRpcReceiptToModalData(rpcRes, { isHistoryView: false, bedAlreadyReleased: true }));
+            showAlert(`Promissory Note Paid: ${ledger.name} (${rpcRes.invoice_number || rpcRes.or_number}) settled ${fmtPeso(rpcRes.final_total)} in full.`);
+        } catch (err) {
+            showAlert(`Promissory Settlement Error: ${err.message || 'Database rejected payment.'}`, true);
+        }
+        return;
+    }
+
     const paidTimestamp = formatSettlementDate(new Date());
     if (!ledger.issuedAt) ledger.issuedAt = ledger.settledAt || paidTimestamp;
     if (!ledger.issuedByRole) ledger.issuedByRole = ledger.settledByRole || currentRole;
@@ -768,6 +789,42 @@ function settlePromissoryLedger(ledgerId) {
 async function executeDischargeSettlement(ledgerId, paymentType, stayDays, calcPayload, pnMeta = null) {
     const ledger = ledgers.find(l => l.id === ledgerId && l.status === 'Active');
     if (!ledger) return;
+
+    if (isSupabaseLive()) {
+        try {
+            clearTimeout(_stayDaysSyncTimer);
+            if (ledger.visitType === 'Inpatient' && stayDays !== ledger.days) {
+                await window.UnicareBackend.updateInpatientStayDays(ledger.id, stayDays);
+            }
+            const rpcRes = await window.UnicareBackend.settleBillingLedger({
+                billingLedgerId: ledger.id,
+                paymentType,
+                discount: calcPayload.manualDiscount || 0,
+                surcharge: calcPayload.surcharge || 0,
+                expectedVersion: ledger.version || null,
+                discountType: calcPayload.discountType || 'None',
+                phicCaseCode: calcPayload.phicCode || 'NONE',
+                phicAmount: calcPayload.phicDeduction || 0,
+                hmoAmount: calcPayload.hmoAmount || 0,
+                remarks: (pnMeta && pnMeta.remarks) || calcPayload.remarks || '',
+                pnComaker: pnMeta ? `${pnMeta.comakerName} (${pnMeta.comakerRel})` : null,
+                pnGuarantorId: pnMeta?.comakerGovId || null,
+                pnContact: pnMeta?.comakerContact || null,
+                pnSecurity: pnMeta?.securityType || null,
+                pnDueDate: pnMeta?.dueDate || null
+            });
+            await refreshFromSupabase();
+            openReceiptModal(mapRpcReceiptToModalData(rpcRes, { isHistoryView: false, bedAlreadyReleased: false }));
+            showAlert(
+                paymentType === 'Paid'
+                    ? `Service Invoice Settled [${rpcRes.invoice_number || rpcRes.or_number}]: ${ledger.name} paid ${fmtPeso(rpcRes.final_total)}.`
+                    : `RA 9439 Promissory Note Issued [${rpcRes.invoice_number || rpcRes.or_number}]: ${ledger.name} discharged (Balance: ${fmtPeso(rpcRes.final_total)}).`
+            );
+        } catch (err) {
+            showAlert(`Billing Error: ${err.message || 'Database rejected settlement.'}`, true);
+        }
+        return;
+    }
 
     ledger.days = ledger.visitType === 'Inpatient' && ledger.bedId ? stayDays : ledger.days;
     const roomMatch = (ledger.visitType === 'Inpatient' && ledger.bedId) ? findBedAndRoom(ledger.bedId) : null;
@@ -1057,6 +1114,12 @@ function setHistoryFilter(filter) {
 }
 
 async function lockSettlementHistory() {
+    if (isSupabaseLive()) {
+        await window.UnicareBackend.revokeHistoryOverride().catch(() => {});
+        await refreshFromSupabase();
+        showAlert('Settlement History locked for this session.');
+        return;
+    }
     sessionHistoryOverride = false;
     renderSettlementHistory();
     showAlert('Settlement History locked for this session.');
@@ -1066,7 +1129,9 @@ async function handleAdminHistoryUnlock(e) {
     e.preventDefault();
     setDialogInlineError('admin-unlock-error', '');
     const userInput = document.getElementById('admin-unlock-username');
+    const passInput = document.getElementById('admin-unlock-password');
     const uname = (userInput.value || '').trim();
+    const pwd = passInput ? (passInput.value || '') : '';
 
     userInput.setCustomValidity('');
     if (!isSupabaseLive() && uname.length >= 3 && !/^admin(\.[a-z0-9_-]+)?$|^administrator$/i.test(uname)) {
@@ -1077,6 +1142,24 @@ async function handleAdminHistoryUnlock(e) {
         const msg = 'Admin Authorization Failed: Provide valid Administrator credentials to unlock Settlement History.';
         setDialogInlineError('admin-unlock-error', msg);
         showAlert(msg, true);
+        return;
+    }
+
+    if (isSupabaseLive()) {
+        const submitBtn = document.getElementById('admin-unlock-submit-btn');
+        await withButtonBusy(submitBtn, 'Verifying…', async () => {
+            try {
+                await window.UnicareBackend.verifyAdminAndGrantHistoryOverride(uname, pwd, null, 120);
+                e.target.reset();
+                await closeTopLayer(document.getElementById('admin-unlock-modal'));
+                await refreshFromSupabase();
+                showAlert(`Admin Authorization Verified: Settlement History unlocked for this session (${uname}).`);
+            } catch (err) {
+                const msg = `Admin Authorization Failed: ${err.message || 'Invalid Administrator credentials.'}`;
+                setDialogInlineError('admin-unlock-error', msg);
+                showAlert(msg, true);
+            }
+        });
         return;
     }
 

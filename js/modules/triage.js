@@ -157,10 +157,19 @@ async function handleBookAppointment(e) {
                 const res = await window.UnicareBackend.bookAppointment({
                     patientName,
                     doctorName: doctor,
-                    timeSlot: time
+                    timeSlot: time,
+                    appointmentDate: dateVal,
+                    patientId: pt.id,
+                    priority,
+                    chiefComplaint,
+                    vitalsBp: bp,
+                    vitalsTemp: temp
                 });
                 document.getElementById('appointment-form').reset();
+                if (document.getElementById('app-date')) document.getElementById('app-date').value = addDaysToTodayIso(0);
                 await refreshFromSupabase();
+                syncOpdUrgentBanner();
+                syncSelectedOpdPatientPreview();
                 showAlert(`Appointment Confirmed: ${patientName} queued for ${doctor} at ${time} (Position ${res.queue_position}/3).`);
             } catch (err) {
                 showAlert(`Scheduling Error: ${err.message || 'Database rejected appointment.'}`, true);
@@ -284,7 +293,7 @@ function openOpdActionModal(ledgerId, mode = 'cancel') {
     requestAnimationFrame(() => (isCancel ? reasonInp : slotSel)?.focus());
 }
 
-function handleOpdActionSubmit(e) {
+async function handleOpdActionSubmit(e) {
     e.preventDefault();
     if (!validateFormControls(e.target)) return;
 
@@ -297,6 +306,27 @@ function handleOpdActionSubmit(e) {
 
     if (mode === 'cancel') {
         const reasonCode = document.getElementById('opd-cancel-reason-code')?.value || 'Patient Requested';
+        if (isSupabaseLive()) {
+            const submitBtn = document.getElementById('opd-action-submit-btn');
+            await withButtonBusy(submitBtn, 'Cancelling…', async () => {
+                try {
+                    const res = await window.UnicareBackend.cancelOpdAppointment({
+                        billingLedgerId: app.ledgerId,
+                        reasonCode,
+                        reason
+                    });
+                    await closeTopLayer(document.getElementById('opd-action-modal'));
+                    await refreshFromSupabase();
+                    const note = res?.converted_to_otc
+                        ? 'Consultation cancelled; dispensed pharmacy charges retained as Walk-In OTC.'
+                        : 'Linked OPD ledger cancelled.';
+                    showAlert(`Appointment Cancelled: Freed ${app.doctor} (${app.time}) slot. ${note}`);
+                } catch (err) {
+                    showAlert(`OPD Cancel Error: ${err.message || 'Unable to cancel appointment.'}`, true);
+                }
+            });
+            return;
+        }
         const stamp = formatSettlementDate(new Date());
         app.status = 'Cancelled';
         app.cancellationReasonCode = reasonCode;
@@ -348,6 +378,27 @@ function handleOpdActionSubmit(e) {
         slotSel.setCustomValidity(`${newDoctor} at ${newSlot} on ${newDate} is already full (3/3).`);
         validateFormControls(e.target);
         showAlert(`Reschedule Blocked: ${newDoctor} at ${newSlot} (${newDate}) is already full (3/3).`, true);
+        return;
+    }
+
+    if (isSupabaseLive()) {
+        const submitBtn = document.getElementById('opd-action-submit-btn');
+        await withButtonBusy(submitBtn, 'Saving…', async () => {
+            try {
+                await window.UnicareBackend.rescheduleOpdAppointment({
+                    billingLedgerId: app.ledgerId,
+                    newDoctorName: newDoctor,
+                    newDate,
+                    newSlot,
+                    reason
+                });
+                await closeTopLayer(document.getElementById('opd-action-modal'));
+                await refreshFromSupabase();
+                showAlert(`Rescheduled: ${app.patient} moved to ${newDoctor} (${newDate} • ${newSlot}).`);
+            } catch (err) {
+                showAlert(`Reschedule Error: ${err.message || 'Unable to reschedule appointment.'}`, true);
+            }
+        });
         return;
     }
 

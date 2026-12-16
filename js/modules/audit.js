@@ -162,7 +162,37 @@ function handleResolvePasswordReset(reqId, decision) {
             { label: 'Staff Username', value: req.username },
             { label: 'Department Role', value: req.requestedRole }
         ],
-        onConfirm: () => {
+        onConfirm: async () => {
+            if (isSupabaseLive()) {
+                try {
+                    const res = await window.UnicareBackend.resolvePasswordReset({
+                        requestId: req.id,
+                        decision
+                    });
+                    await refreshFromSupabase();
+                    if (isApprove && res?.temporaryPassword) {
+                        let tempBanner = document.getElementById('audit-temp-password-banner');
+                        const queueCard = document.getElementById('audit-reset-queue-card');
+                        if (!tempBanner && queueCard) {
+                            tempBanner = document.createElement('div');
+                            tempBanner.id = 'audit-temp-password-banner';
+                            tempBanner.className = 'mb-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-950';
+                            queueCard.insertBefore(tempBanner, queueCard.children[1] || null);
+                        }
+                        if (tempBanner) {
+                            tempBanner.innerHTML = `
+                                <p class="font-bold">Temporary Auth Password Issued for <span class="font-data">${escapeHtml(req.username)}</span> (${escapeHtml(req.ticketCode)})</p>
+                                <p class="mt-1">Provide this one-time password securely to the verified staff member (it is NOT stored in audit logs): <code class="rounded bg-white px-2 py-0.5 font-data font-bold text-emerald-900 border border-emerald-200 select-all">${escapeHtml(res.temporaryPassword)}</code></p>`;
+                        }
+                        showAlert(`Security Ticket ${req.ticketCode}: Real Supabase Auth password updated for ${req.username}. Temp Password: ${res.temporaryPassword}`);
+                    } else {
+                        showAlert(`Security Ticket ${req.ticketCode}: Request ${isApprove ? 'completed' : 'rejected'} for ${req.username}.`);
+                    }
+                } catch (err) {
+                    showAlert(`Password Reset Error: ${err.message || 'Unable to resolve password reset request.'}`, true);
+                }
+                return;
+            }
             req.status = decision;
             req.resolvedBy = currentUsername || 'admin.recto';
             req.resolvedAt = formatSettlementDate(new Date());

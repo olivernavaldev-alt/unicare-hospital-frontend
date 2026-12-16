@@ -615,11 +615,19 @@ function isSupabaseLive() {
 
 function mapRpcReceiptToModalData(rpcRes, { isHistoryView = false, bedAlreadyReleased = false } = {}) {
     const fmt = (iso) => (window.UnicareBackend && window.UnicareBackend.formatDisplayTimestamp(iso)) || formatSettlementDate(new Date());
+    const matchingLedger = Array.isArray(ledgers)
+        ? ledgers.find(l => l.id === Number(rpcRes.billing_ledger_id))
+        : null;
     return {
         paymentType: rpcRes.payment_type || 'Paid',
+        invoiceNumber: rpcRes.invoice_number || rpcRes.or_number || '—',
         orNumber: rpcRes.or_number || '—',
+        gatePassCode: rpcRes.gate_pass_code || null,
         patientName: rpcRes.patient_name || '—',
+        mrn: rpcRes.mrn || matchingLedger?.mrn || '',
         visitType: rpcRes.visit_type || 'Inpatient',
+        doctorName: rpcRes.doctor_name || matchingLedger?.doctorName || '',
+        doctorCost: Number(rpcRes.doctor_cost || 0),
         wardReleased: rpcRes.ward_released || '—',
         issuedAt: rpcRes.issued_at ? fmt(rpcRes.issued_at) : null,
         issuedByRole: rpcRes.issued_by_role || null,
@@ -627,11 +635,29 @@ function mapRpcReceiptToModalData(rpcRes, { isHistoryView = false, bedAlreadyRel
         paidByRole: rpcRes.paid_by_role || null,
         settledAt: fmt(rpcRes.settled_at || rpcRes.paid_at || rpcRes.issued_at),
         settledByRole: rpcRes.settled_by_role || currentRole,
+        cashierSignoff: rpcRes.cashier_signoff || matchingLedger?.cashierSignoff || '',
         items: Array.isArray(rpcRes.items) ? rpcRes.items : [],
+        vatableGross: Number(rpcRes.vatable_gross || 0),
+        vatExemptGross: Number(rpcRes.vat_exempt_gross || 0),
         grossSubtotal: Number(rpcRes.gross_subtotal || 0),
+        discountType: rpcRes.discount_type || 'None',
+        discountIdNo: rpcRes.discount_id_no || matchingLedger?.discountIdNo || '',
+        vatExemptAmount: Number(rpcRes.vat_exempt_amount || 0),
+        statutoryDiscountAmount: Number(rpcRes.statutory_discount_amount || 0),
+        philhealthCaseCode: rpcRes.philhealth_case_code || 'NONE',
+        philhealthDeduction: Number(rpcRes.philhealth_deduction || 0),
+        hmoDeduction: Number(rpcRes.hmo_deduction || 0),
         discount: Number(rpcRes.discount || 0),
         surcharge: Number(rpcRes.surcharge || 0),
         finalTotal: Number(rpcRes.final_total || 0),
+        settlementRemarks: rpcRes.settlement_remarks || '',
+        promissoryComaker: rpcRes.promissory_comaker || '',
+        promissoryGuarantorId: rpcRes.promissory_guarantor_id || '',
+        promissoryAdminOverride: Boolean(rpcRes.promissory_admin_override),
+        promissoryContact: rpcRes.promissory_contact || '',
+        promissorySecurity: rpcRes.promissory_security || '',
+        promissoryDueDate: rpcRes.promissory_due_date || '',
+        dischargeClearances: matchingLedger?.dischargeClearances || null,
         isHistoryView,
         bedAlreadyReleased
     };
@@ -645,21 +671,37 @@ async function refreshFromSupabase() {
     if (state.doctorFees) DOCTOR_FEES = state.doctorFees;
     if (state.illnessByContagious) ILLNESS_BY_CONTAGIOUS = state.illnessByContagious;
     if (state.rooms) rooms = state.rooms;
+    if (state.patients) {
+        patients = state.patients;
+        const maxPtId = patients.reduce((max, p) => Math.max(max, Number(p.id || 0)), 0);
+        nextPatientId = Math.max(nextPatientId, maxPtId + 1);
+    }
     if (state.medications) medications = state.medications;
-    if (state.ledgers) ledgers = state.ledgers;
+    if (state.ledgers) {
+        ledgers = state.ledgers;
+        const maxLdgId = ledgers.reduce((max, l) => Math.max(max, Number(l.id || 0)), 0);
+        nextLedgerId = Math.max(nextLedgerId, maxLdgId + 1);
+    }
     if (state.appointments) appointments = state.appointments;
     if (state.disposalLog) disposalLog = state.disposalLog;
+    if (state.stockMovements) stockMovements = state.stockMovements;
+    if (state.auditLogs) auditLogs = state.auditLogs;
+    if (state.passwordResetRequests) passwordResetRequests = state.passwordResetRequests;
     sessionHistoryOverride = Boolean(state.hasHistoryOverride && currentRole !== 'Hospital Administrator');
 
-    renderDoctorSelects();
-    syncAdmissionIllnessOptions();
-    renderBeds();
-    renderBasket();
-    renderPharmacy();
-    renderTriage();
-    renderBillingOptions();
-    renderSettlementHistory();
-    updateDashboardMetrics();
+    if (typeof renderDoctorSelects === 'function') renderDoctorSelects();
+    if (typeof syncAdmissionIllnessOptions === 'function') syncAdmissionIllnessOptions();
+    if (typeof refreshAllOperationalViews === 'function') {
+        refreshAllOperationalViews();
+    } else {
+        if (typeof renderBeds === 'function') renderBeds();
+        if (typeof renderBasket === 'function') renderBasket();
+        if (typeof renderPharmacy === 'function') renderPharmacy();
+        if (typeof renderTriage === 'function') renderTriage();
+        if (typeof renderBillingOptions === 'function') renderBillingOptions();
+        if (typeof renderSettlementHistory === 'function') renderSettlementHistory();
+        if (typeof updateDashboardMetrics === 'function') updateDashboardMetrics();
+    }
     return state;
 }
 

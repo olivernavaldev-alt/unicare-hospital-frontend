@@ -245,10 +245,15 @@ async function handleAdmitPatient(e) {
                     contagiousStatus,
                     illnessCategory,
                     bedId,
-                    doctorName: doctor
+                    doctorName: doctor,
+                    patientId: pt.id,
+                    chiefComplaint,
+                    admissionIcd10,
+                    remarks
                 });
                 document.getElementById('admit-form').reset();
                 await refreshFromSupabase();
+                syncSelectedAdmitPatientPreview();
                 showAlert(`Admission Verified: ${name} (${pt.mrn}) assigned to ${room.room} (${bed.label}).`);
             } catch (err) {
                 showAlert(`Admission Error: ${err.message || 'Database rejected admission.'}`, true);
@@ -303,13 +308,23 @@ async function handleAdmitPatient(e) {
     refreshAllOperationalViews();
 }
 
-function clearBedHousekeeping(bedId) {
+async function clearBedHousekeeping(bedId) {
     if (!['Front Desk & Admissions Staff', 'Hospital Administrator'].includes(currentRole)) {
         showAlert('Access Restricted: Only Front Desk / Admissions or Administrator can clear Housekeeping turnover.', true);
         return;
     }
     const match = findBedAndRoom(bedId);
     if (!match || match.bed.status !== 'Housekeeping') return;
+    if (isSupabaseLive()) {
+        try {
+            await window.UnicareBackend.clearBedHousekeeping(bedId);
+            await refreshFromSupabase();
+            showAlert(`Bed Ready: ${match.room.room} • ${match.bed.label} is now Available for admission.`);
+        } catch (err) {
+            showAlert(`Housekeeping Error: ${err.message || 'Unable to clear bed.'}`, true);
+        }
+        return;
+    }
     markBedAvailable(match.bed);
     appendAuditLog({
         module: 'Inpatient',
@@ -370,7 +385,7 @@ function openBedTransferModal(bedId) {
     requestAnimationFrame(() => document.getElementById('transfer-bed-select')?.focus());
 }
 
-function handleBedTransfer(e) {
+async function handleBedTransfer(e) {
     e.preventDefault();
     if (!validateFormControls(e.target)) return;
 
@@ -397,6 +412,30 @@ function handleBedTransfer(e) {
     }
     if (newMatch.bed.status !== 'Available' && newMatch.bed.id !== oldMatch.bed.id) {
         showAlert(`Transfer Error: ${newMatch.bed.label} is currently ${newMatch.bed.status}.`, true);
+        return;
+    }
+
+    if (isSupabaseLive()) {
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        await withButtonBusy(submitBtn, 'Transferring…', async () => {
+            try {
+                await window.UnicareBackend.transferIpdBed({
+                    billingLedgerId: ledger.id,
+                    newContagiousStatus: newContagious,
+                    newIllnessCategory: newIllness,
+                    newBedId,
+                    newDoctorName: newDoctor,
+                    newIcd10: newIcd || null,
+                    priorDays,
+                    remarks
+                });
+                await closeTopLayer(document.getElementById('transfer-bed-modal'));
+                await refreshFromSupabase();
+                showAlert(`Transfer Complete: ${ledger.name} moved to ${newMatch.room.room} • ${newMatch.bed.label} under ${newDoctor}.`);
+            } catch (err) {
+                showAlert(`Transfer Error: ${err.message || 'Database rejected bed transfer.'}`, true);
+            }
+        });
         return;
     }
 

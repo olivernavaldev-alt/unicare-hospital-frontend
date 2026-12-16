@@ -213,7 +213,7 @@ function syncPatientDiscountIdRequirement() {
     idEl.setCustomValidity('');
 }
 
-function handleSavePatient(e) {
+async function handleSavePatient(e) {
     e.preventDefault();
     syncPatientDiscountIdRequirement();
     if (!validateFormControls(e.target)) return;
@@ -239,6 +239,46 @@ function handleSavePatient(e) {
         nameEl.setCustomValidity(`MPI Duplicate Blocked: ${dup.fullName} (${dup.mrn}) with DOB ${dup.dob} already exists.`);
         validateFormControls(e.target);
         showAlert(`MPI Duplicate Detected: Existing record ${dup.mrn} matched (${dup.fullName}).`, true);
+        return;
+    }
+
+    if (isSupabaseLive()) {
+        const submitBtn = document.getElementById('patient-save-btn') || e.target.querySelector('button[type="submit"]');
+        await withButtonBusy(submitBtn, editingPatientId ? 'Saving…' : 'Registering…', async () => {
+            try {
+                const res = await window.UnicareBackend.upsertPatient({
+                    patientId: editingPatientId || null,
+                    fullName,
+                    dob,
+                    sex,
+                    civilStatus,
+                    mobile,
+                    address,
+                    emergencyContact,
+                    philhealthPin,
+                    discountCategory,
+                    discountIdNo,
+                    bloodType,
+                    allergies,
+                    remarks
+                });
+                const wasEdit = Boolean(editingPatientId);
+                const savedPtId = res?.patient_id || res?.id;
+                await closeTopLayer(document.getElementById('patient-modal'));
+                await refreshFromSupabase();
+                if (!wasEdit && savedPtId) {
+                    const admitSel = document.getElementById('admit-patient-select');
+                    const appSel = document.getElementById('app-patient-select');
+                    if (admitSel) { admitSel.value = String(savedPtId); syncSearchableCombo('admit-patient-select'); syncSelectedAdmitPatientPreview(); }
+                    if (appSel) { appSel.value = String(savedPtId); syncSearchableCombo('app-patient-select'); syncSelectedOpdPatientPreview(); }
+                }
+                showAlert(wasEdit
+                    ? `MPI Updated: Saved profile for ${res.full_name || fullName} (${res.mrn || ''}).`
+                    : `MPI Registered: ${res.full_name || fullName} assigned ${res.mrn}.`);
+            } catch (err) {
+                showAlert(`MPI Error: ${err.message || 'Database rejected patient update.'}`, true);
+            }
+        });
         return;
     }
 
@@ -343,7 +383,17 @@ function togglePatientActiveStatus(patientId) {
             { label: 'Patient Name', value: pt.fullName },
             { label: 'Current Status', value: willDeactivate ? 'Active' : 'Deactivated' }
         ],
-        onConfirm: () => {
+        onConfirm: async () => {
+            if (isSupabaseLive()) {
+                try {
+                    await window.UnicareBackend.togglePatientActiveStatus(pt.id, !willDeactivate, 'MPI lifecycle status toggled.');
+                    await refreshFromSupabase();
+                    showAlert(`MPI ${willDeactivate ? 'Deactivated' : 'Reactivated'}: ${pt.fullName} (${pt.mrn}).`);
+                } catch (err) {
+                    showAlert(`MPI Guardrail: ${err.message || 'Unable to change patient status.'}`, true);
+                }
+                return;
+            }
             pt.isActive = !willDeactivate;
             appendAuditLog({
                 module: 'MPI Patients',

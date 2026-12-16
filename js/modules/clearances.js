@@ -264,7 +264,7 @@ function openClearanceModal(ledgerId, mode = 'clinical') {
     requestAnimationFrame(() => (mode === 'clinical' ? icdInput : remarksInput)?.focus());
 }
 
-function handleSubmitClearance(e) {
+async function handleSubmitClearance(e) {
     e.preventDefault();
     if (!validateFormControls(e.target)) return;
 
@@ -272,9 +272,55 @@ function handleSubmitClearance(e) {
     const ledger = ledgers.find(l => l.id === ledgerId && l.visitType === 'Inpatient' && l.status === 'Active');
     if (!ledger) return;
 
-    const clr = ensureLedgerClearances(ledger);
     const signName = document.getElementById('clr-signoff-name').value.trim();
     const remarks = document.getElementById('clr-remarks').value.trim();
+
+    if (isSupabaseLive()) {
+        const submitBtn = document.getElementById('clr-submit-btn');
+        await withButtonBusy(submitBtn, 'Signing…', async () => {
+            try {
+                if (department === 'clinical') {
+                    const finalIcd10 = document.getElementById('clr-final-icd10').value.trim();
+                    const disposition = document.getElementById('clr-disposition').value;
+                    const prcLicense = document.getElementById('clr-prc-license').value.trim();
+                    await window.UnicareBackend.signClinicalClearance({
+                        billingLedgerId: ledger.id,
+                        finalIcd10,
+                        dischargeDisposition: disposition,
+                        prcLicense,
+                        signoffName: signName,
+                        remarks
+                    });
+                    await closeTopLayer(document.getElementById('clearance-modal'));
+                    await refreshFromSupabase();
+                    showAlert(`Clinical Clearance Signed: ${ledger.name} cleared (${disposition}). Next: Pharmacy Clearance.`);
+                } else if (department === 'pharmacy') {
+                    await window.UnicareBackend.signPharmacyClearance({
+                        billingLedgerId: ledger.id,
+                        signoffName: signName,
+                        remarks
+                    });
+                    await closeTopLayer(document.getElementById('clearance-modal'));
+                    await refreshFromSupabase();
+                    showAlert(`Pharmacy Clearance Signed: ${ledger.name} is now unlocked for Billing & Discharge.`);
+                } else if (isOverride) {
+                    await window.UnicareBackend.adminOverrideClearance({
+                        billingLedgerId: ledger.id,
+                        signoffName: signName,
+                        remarks
+                    });
+                    await closeTopLayer(document.getElementById('clearance-modal'));
+                    await refreshFromSupabase();
+                    showAlert(`Admin Override Applied: Billing & Discharge unlocked for ${ledger.name}.`);
+                }
+            } catch (err) {
+                showAlert(`Clearance Error: ${err.message || 'Database rejected clearance sign-off.'}`, true);
+            }
+        });
+        return;
+    }
+
+    const clr = ensureLedgerClearances(ledger);
     const stamp = formatSettlementDate(new Date());
 
     if (department === 'clinical') {
