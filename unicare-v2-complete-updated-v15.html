@@ -434,7 +434,7 @@
           <div class="relative w-full sm:w-72">
             <label for="patients-search" class="visually-hidden">Search patient by MRN, name, PhilHealth PIN, or mobile</label>
             <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
-            <input type="search" id="patients-search" oninput="renderPatients()" placeholder="Search MRN, Name, PIN, Mobile..." class="field field-sm !pl-9 !rounded-full">
+            <input type="search" id="patients-search" oninput="renderPatients()" placeholder="Search MRN, Name, PIN, Mobile…" class="field field-sm !pl-9 !rounded-full">
           </div>
         </search>
         <div tabindex="0" role="region" aria-labelledby="patients-table-caption" class="table-wrapper uc-scroll">
@@ -494,7 +494,7 @@
                 <label for="admit-patient-select" class="lbl !mb-0">Registered MPI Patient <span class="req-star" aria-hidden="true">*</span></label>
                 <button type="button" onclick="openPatientModal()" class="uc-link-btn text-[11px] font-bold text-brand-700 hover:underline">+ Register MPI</button>
               </div>
-              <select id="admit-patient-select" name="patient_id" required onchange="syncSelectedAdmitPatientPreview()" data-placeholder="Search patient name or MRN..." data-error="admit-patient-error" class="field"></select>
+              <select id="admit-patient-select" name="patient_id" required onchange="syncSelectedAdmitPatientPreview()" data-placeholder="Search patient name or MRN…" data-error="admit-patient-error" class="field"></select>
               <span id="admit-patient-preview" class="field-hint mt-1">Select a registered patient from MPI or click + Register MPI.</span>
               <div id="admit-patient-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a registered patient from MPI.</span></div>
             </div>
@@ -515,16 +515,17 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2 form-group">
               <label for="admit-bed-select" class="lbl">Compatible Available Bed (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
-              <select id="admit-bed-select" name="bed_id" required data-placeholder="Search room, bed, or wing..." data-error="admit-bed-error" class="field"></select>
+              <select id="admit-bed-select" name="bed_id" required data-placeholder="Search room, bed, or wing…" data-error="admit-bed-error" class="field"></select>
               <div id="admit-bed-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an available compatible bed in the required wing.</span></div>
             </div>
             <div class="form-group">
               <label for="admit-doctor-select" class="lbl">Attending Specialist (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
-              <select id="admit-doctor-select" name="attending_doctor" required data-placeholder="Search attending physician..." data-error="admit-doctor-error" class="field">
+              <select id="admit-doctor-select" name="attending_doctor" required data-placeholder="Search attending physician…" data-error="admit-doctor-error" class="field">
                 <option value="Dr. Emily Santos">Dr. Emily Santos (Cardiology)</option>
                 <option value="Dr. Marcus Cruz">Dr. Marcus Cruz (General Surgery)</option>
                 <option value="Dr. Sofia Reyes">Dr. Sofia Reyes (Pediatrics)</option>
                 <option value="Dr. Antonio Luna">Dr. Antonio Luna (Internal Medicine)</option>
+                <option value="Dr. Carmela Mendoza">Dr. Carmela Mendoza (OB-GYN)</option>
               </select>
               <div id="admit-doctor-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an attending specialist.</span></div>
             </div>
@@ -603,7 +604,7 @@
           </div>
           <button type="button" onclick="triggerImportSheet()" class="btn btn-s"><svg class="ic" data-ic="upload" style="width:1rem;height:1rem"></svg>Import Sheet (.csv)</button>
           <button type="button" id="open-add-drug-btn" onclick="openAddDrugModal()" class="btn btn-p"><svg class="ic" data-ic="plus" style="width:1rem;height:1rem"></svg>Add Drug / Batch</button>
-          <input type="file" id="import-sheet-input" tabindex="-1" aria-hidden="true" accept=".csv,text/csv" class="hidden" onchange="handleSheetImport(event)">
+          <input type="file" id="import-sheet-input" tabindex="-1" aria-hidden="true" aria-label="Import pharmacy inventory CSV file" accept=".csv,text/csv" class="hidden" onchange="handleSheetImport(event)">
         </div>
       </header>
       <div class="pharm-layout-grid">
@@ -618,7 +619,7 @@
               <div class="relative w-full sm:w-64">
                 <label for="pharmacy-search" class="visually-hidden">Search medications by ID, batch, drug name, or dosage form</label>
                 <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
-                <input type="search" id="pharmacy-search" name="pharmacy_search" oninput="renderPharmacy()" placeholder="Search ID, Batch, Drug, Form..." autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" class="field field-sm !pl-9 !rounded-full">
+                <input type="search" id="pharmacy-search" name="pharmacy_search" oninput="renderPharmacy()" placeholder="Search ID, Batch, Drug, Form…" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" class="field field-sm !pl-9 !rounded-full">
               </div>
             </search>
             <div class="csv-guide-bar">
@@ -683,7 +684,7 @@
               <p id="stage-med-heading" class="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Stage Medication (FEFO Lot Picker)</p>
               <div class="form-group">
                 <label for="dispense-item" class="lbl">Medication &amp; Batch (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
-                <select id="dispense-item" name="dispense_item" required onchange="syncDispenseQtyConstraints()" data-placeholder="Search Drug ID, Batch, or Generic..." data-error="dispense-item-error" class="field field-sm"></select>
+                <select id="dispense-item" name="dispense_item" required onchange="syncDispenseQtyConstraints()" data-placeholder="Search Drug ID, Batch, or Generic…" data-error="dispense-item-error" class="field field-sm"></select>
                 <div id="dispense-item-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select an available, non-expired medication lot.</span></div>
               </div>
               <div class="form-group">
@@ -740,17 +741,18 @@
                 <label for="app-patient-select" class="lbl !mb-0">Registered MPI Patient <span class="req-star" aria-hidden="true">*</span></label>
                 <button type="button" onclick="openPatientModal()" class="uc-link-btn text-[11px] font-bold text-brand-700 hover:underline">+ Register MPI</button>
               </div>
-              <select id="app-patient-select" name="outpatient_patient_id" required onchange="syncSelectedOpdPatientPreview()" data-placeholder="Search patient name or MRN..." data-error="app-patient-error" class="field"></select>
+              <select id="app-patient-select" name="outpatient_patient_id" required onchange="syncSelectedOpdPatientPreview()" data-placeholder="Search patient name or MRN…" data-error="app-patient-error" class="field"></select>
               <span id="app-patient-preview" class="field-hint mt-1">Select a registered MPI patient or register a new walk-in.</span>
               <div id="app-patient-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a registered outpatient from MPI.</span></div>
             </div>
             <div class="form-group">
               <label for="app-doctor" class="lbl">Doctor &amp; Specialty (Searchable) <span class="req-star" aria-hidden="true">*</span></label>
-              <select id="app-doctor" name="doctor" required onchange="syncTriageSlotHints()" data-placeholder="Search doctor or specialty..." data-error="app-doctor-error" class="field">
-                <option value="Dr. Emily Santos">Dr. Emily Santos (Cardiology) - ₱1,800.00</option>
-                <option value="Dr. Marcus Cruz">Dr. Marcus Cruz (General Surgery) - ₱1,500.00</option>
-                <option value="Dr. Sofia Reyes">Dr. Sofia Reyes (Pediatrics) - ₱1,000.00</option>
-                <option value="Dr. Antonio Luna">Dr. Antonio Luna (Internal Medicine) - ₱1,200.00</option>
+              <select id="app-doctor" name="doctor" required onchange="syncTriageSlotHints()" data-placeholder="Search doctor or specialty…" data-error="app-doctor-error" class="field">
+                <option value="Dr. Emily Santos">Dr. Emily Santos (Cardiology) - ₱1,200.00</option>
+                <option value="Dr. Marcus Cruz">Dr. Marcus Cruz (General Surgery) - ₱1,000.00</option>
+                <option value="Dr. Sofia Reyes">Dr. Sofia Reyes (Pediatrics) - ₱800.00</option>
+                <option value="Dr. Antonio Luna">Dr. Antonio Luna (Internal Medicine) - ₱800.00</option>
+                <option value="Dr. Carmela Mendoza">Dr. Carmela Mendoza (OB-GYN) - ₱900.00</option>
               </select>
               <div id="app-doctor-error" class="error-msg"><span class="error-icon" role="img" aria-label="Error">!</span><span>Select a doctor for the consultation.</span></div>
             </div>
@@ -835,7 +837,7 @@
           <div class="form-group">
             <h3 class="card-h mb-2">Select Account to Settle</h3>
             <label for="billing-patient-select" class="lbl">Account (Searchable)</label>
-            <select id="billing-patient-select" name="billing_ledger_id" onchange="loadPatientBillDetails()" data-placeholder="Search patient, MRN, or room..." class="field"></select>
+            <select id="billing-patient-select" name="billing_ledger_id" onchange="loadPatientBillDetails()" data-placeholder="Search patient, MRN, or room…" class="field"></select>
           </div>
           <div id="billing-account-meta" class="p-3 rounded-2xl bg-brand-50 border border-brand-100 space-y-1.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1038,7 +1040,7 @@
           <div class="relative w-full lg:w-64">
             <label for="audit-search" class="visually-hidden">Search audit logs</label>
             <svg class="ic text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-ic="search" style="width:1rem;height:1rem"></svg>
-            <input type="search" id="audit-search" oninput="renderAuditView()" placeholder="Search user, action, remarks..." class="field field-sm !pl-9 !rounded-full">
+            <input type="search" id="audit-search" oninput="renderAuditView()" placeholder="Search user, action, remarks…" class="field field-sm !pl-9 !rounded-full">
           </div>
         </search>
         <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper uc-scroll">
@@ -1393,7 +1395,7 @@
         </div>
         <div class="form-group">
           <label for="pt-modal-remarks" class="lbl">Registration / Edit Remarks</label>
-          <input type="text" id="pt-modal-remarks" placeholder="Audit trail note..." class="field field-sm">
+          <input type="text" id="pt-modal-remarks" placeholder="Audit trail note…" class="field field-sm">
         </div>
       </div>
       <div class="form-group">
